@@ -3,6 +3,7 @@ import { Router } from 'express';
 import {
   createRateLimiter, hashEmail, hashPassword, newSessionToken, sha256, verifyPassword,
 } from '../security.js';
+import { isUniqueViolation } from '../db.js';
 import { HttpError, isObject, text } from '../validate.js';
 
 const COOKIE = 'sid';
@@ -45,12 +46,12 @@ export function authRouter(ctx) {
     path: '/',
   });
 
-  function startSession(req, res, userId) {
+  async function startSession(req, res, userId) {
     const { token, tokenHash } = newSessionToken();
     const now = Date.now();
-    db.prepare('DELETE FROM sessions WHERE user_id = ? AND expires_at < ?').run(userId, now);
-    db.prepare('INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)')
-      .run(tokenHash, userId, now, now + SESSION_MS);
+    await db.run('DELETE FROM sessions WHERE user_id = ? AND expires_at < ?', [userId, now]);
+    await db.run('INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)',
+      [tokenHash, userId, now, now + SESSION_MS]);
     res.cookie(COOKIE, token, { ...cookieOptions(req), maxAge: SESSION_MS });
   }
 
@@ -79,21 +80,22 @@ export function authRouter(ctx) {
     const { email, password, displayName } = parseCredentials(req.body, { requireName: true });
     const emailHash = hashEmail(email, pepper);
 
-    if (db.prepare('SELECT 1 FROM users WHERE email_hash = ?').get(emailHash)) {
+    if (await db.get('SELECT 1 FROM users WHERE email_hash = ?', [emailHash])) {
       throw new HttpError(409, 'An account with that email already exists.');
     }
     const passwordHash = await hashPassword(password, bcryptRounds);
     let userId;
     try {
-      const result = db
-        .prepare('INSERT INTO users (email_hash, password_hash, display_name, created_at) VALUES (?, ?, ?, ?)')
-        .run(emailHash, passwordHash, displayName, Date.now());
-      userId = Number(result.lastInsertRowid);
+      const row = await db.get(
+        'INSERT INTO users (email_hash, password_hash, display_name, created_at) VALUES (?, ?, ?, ?) RETURNING id',
+        [emailHash, passwordHash, displayName, Date.now()],
+      );
+      userId = row.id;
     } catch (err) {
-      if (/UNIQUE/i.test(String(err.message))) throw new HttpError(409, 'An account with that email already exists.');
+      if (isUniqueViolation(err)) throw new HttpError(409, 'An account with that email already exists.');
       throw err;
     }
-    startSession(req, res, userId);
+    await startSession(req, res, userId);
     res.status(201).json({ user: { displayName } });
   });
 
@@ -107,18 +109,18 @@ export function authRouter(ctx) {
       throw new HttpError(429, `Too many attempts. Try again in ${Math.ceil(wait / 60)} minute(s).`);
     }
 
-    const user = db.prepare('SELECT id, password_hash, display_name FROM users WHERE email_hash = ?').get(emailHash);
+    const user = await db.get('SELECT id, password_hash, display_name FROM users WHERE email_hash = ?', [emailHash]);
     const matches = await verifyPassword(password, user ? user.password_hash : await getDummyHash());
     if (!user || !matches) throw new HttpError(401, 'Incorrect email or password.');
 
     loginByAccount.clear(emailHash);
-    startSession(req, res, user.id);
+    await startSession(req, res, user.id);
     res.json({ user: { displayName: user.display_name } });
   });
 
-  router.post('/logout', (req, res) => {
+  router.post('/logout', async (req, res) => {
     const token = readCookie(req, COOKIE);
-    if (token) db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(sha256(token));
+    if (token) await db.run('DELETE FROM sessions WHERE token_hash = ?', [sha256(token)]);
     res.clearCookie(COOKIE, cookieOptions(req));
     res.json({ ok: true });
   });
@@ -133,13 +135,13 @@ export function authRouter(ctx) {
 /** Resolves the session cookie to a user (or answers 401). Everything user-specific hangs off req.user.id. */
 export function requireAuth(ctx) {
   const { db } = ctx;
-  return (req, res, next) => {
+  return async (req, res, next) => {
     const token = readCookie(req, COOKIE);
     const row = token
-      ? db.prepare(`
+      ? await db.get(`
           SELECT u.id, u.display_name
           FROM sessions s JOIN users u ON u.id = s.user_id
-          WHERE s.token_hash = ? AND s.expires_at > ?`).get(sha256(token), Date.now())
+          WHERE s.token_hash = ? AND s.expires_at > ?`, [sha256(token), Date.now()])
       : null;
     if (!row) {
       if (token) res.clearCookie(COOKIE, { httpOnly: true, sameSite: 'lax', secure: ctx.cookieSecure || req.secure, path: '/' });

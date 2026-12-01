@@ -88,7 +88,8 @@ export function createApp({ db, pepper, bcryptRounds = 12, cookieSecure = false,
   });
 
   // Housekeeping: drop expired sessions now and hourly.
-  const purge = () => db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(Date.now());
+  const purge = () => db.run('DELETE FROM sessions WHERE expires_at < ?', [Date.now()])
+    .catch((err) => console.error('Session cleanup failed:', err.message));
   purge();
   setInterval(purge, 60 * 60_000).unref();
 

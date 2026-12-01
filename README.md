@@ -35,7 +35,7 @@ Needs Node 22.13+ (built-in SQLite). Dependencies: Express, bcryptjs, Three.js.
 npm install
 npm run dev          # http://localhost:3000  (restarts on server changes)
 npm run start:lan    # also reachable from your phone on the same Wi-Fi (prints the URL)
-npm test             # backend tests
+npm test             # backend tests, run on both SQLite and a real Postgres engine (PGlite)
 ```
 
 On a phone, open the printed address and use "Add to Home Screen" to install it like an app.
@@ -49,11 +49,26 @@ GitHub only stores the code; the app needs a server and a database, so it must r
 2. Apply the blueprint. After the build finishes, Render shows the public `https://….onrender.com` link.
 3. Open it on a phone and use "Add to Home Screen".
 
-On Render's free plan the database lives on a temporary disk, so accounts and meals reset when
-the service restarts (and it sleeps after ~15 minutes idle). For a demo that is fine. To keep
-data, use a paid plan, add a disk, and set `DB_FILE` (see the comments in `render.yaml`).
+### Keep your data: a free hosted database (Neon)
+
+Render's free web service has a temporary disk and sleeps after ~15 minutes idle, so on its own
+accounts and meals reset on every restart or deploy. Point the app at a free hosted Postgres
+database and they persist:
+
+1. Create a free project at [neon.com](https://neon.com) (sign in with GitHub, no card needed).
+   Pick the region closest to your Render service.
+2. On the project's dashboard click **Connect** and copy the connection string
+   (`postgresql://…neon.tech/…?sslmode=require`). Treat it like a password.
+3. In Render open the `macroplate` service > **Environment**, add `DATABASE_URL` with that string,
+   and save. Render redeploys; the tables are created automatically on first start.
+
+The database is chosen at start-up: `DATABASE_URL` set means hosted Postgres, otherwise a local
+SQLite file (`data/macroplate.db`) on your own machine. `EMAIL_PEPPER` must be set whenever
+`DATABASE_URL` is, and must never change, or returning users could not sign in.
+The first deploy with a new database starts empty; data from the old temporary disk is not copied.
+
 Any host that runs Node 22.13+ works: run `npm ci` then `npm start`, set `HOST=0.0.0.0`,
-`COOKIE_SECURE=1`, `TRUST_PROXY=true`, and a long random `EMAIL_PEPPER`.
+`COOKIE_SECURE=1`, `TRUST_PROXY=true`, a long random `EMAIL_PEPPER`, and `DATABASE_URL`.
 
 ## How it is built
 

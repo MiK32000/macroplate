@@ -8,11 +8,30 @@ const lan = process.argv.includes('--lan');
 const host = process.env.HOST ?? (lan ? '0.0.0.0' : '127.0.0.1');
 const port = Number(process.env.PORT ?? 3000);
 
-// The database and the e-mail hashing secret live side by side. On a host with a persistent
-// disk, point DB_FILE at it (e.g. /var/data/macroplate.db) and both survive restarts.
-const dbFile = process.env.DB_FILE ?? path.join(ROOT, 'data', 'macroplate.db');
-const db = openDb(dbFile);
-const pepper = loadPepper(path.dirname(dbFile));
+// Where the data lives:
+//   DATABASE_URL set -> hosted Postgres (production). EMAIL_PEPPER must be set too, because the
+//                       server's own disk is temporary there and a regenerated secret would lock
+//                       everybody out.
+//   otherwise        -> a SQLite file next to the e-mail secret (your own machine).
+const databaseUrl = process.env.DATABASE_URL;
+let db;
+let secretsDir = path.join(ROOT, 'data');
+if (databaseUrl) {
+  if (!process.env.EMAIL_PEPPER) {
+    throw new Error('DATABASE_URL is set but EMAIL_PEPPER is not. Set EMAIL_PEPPER to a long random value and keep it: it is needed to recognise returning users.');
+  }
+  db = await openDb({ url: databaseUrl });
+  console.log('database: hosted Postgres');
+} else {
+  const dbFile = process.env.DB_FILE ?? path.join(ROOT, 'data', 'macroplate.db');
+  secretsDir = path.dirname(dbFile);
+  db = await openDb({ file: dbFile });
+  console.log(`database: SQLite file ${dbFile}`);
+  if (process.env.RENDER) {
+    console.warn('WARNING: no DATABASE_URL, so data is kept on this server\'s temporary disk and will be lost on restart or redeploy.');
+  }
+}
+const pepper = loadPepper(secretsDir);
 const app = createApp({ db, pepper, cookieSecure: process.env.COOKIE_SECURE === '1' });
 
 app.listen(port, host, () => {

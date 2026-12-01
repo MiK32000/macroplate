@@ -61,7 +61,7 @@ export function dataRouter({ db }) {
   router.use('/settings', settingsRouter({ db }));
 
   // Per-day totals for the calendar: { "2026-12-01": { calories, protein, carbs, fat, count, planned, plannedCalories } }
-  router.get('/calendar', (req, res) => {
+  router.get('/calendar', async (req, res) => {
     const { start, end } = windowParams(req, 400);
     const fmt = dayFormatter(req.query.tz);
     const days = {};
@@ -69,9 +69,10 @@ export function dataRouter({ db }) {
       calories: 0, protein: 0, carbs: 0, fat: 0, count: 0, planned: 0, plannedCalories: 0,
     });
 
-    const eaten = db
-      .prepare('SELECT eaten_at, calories, protein, carbs, fat FROM food_logs WHERE user_id = ? AND eaten_at >= ? AND eaten_at < ?')
-      .all(req.user.id, start, end);
+    const eaten = await db.all(
+      'SELECT eaten_at, calories, protein, carbs, fat FROM food_logs WHERE user_id = ? AND eaten_at >= ? AND eaten_at < ?',
+      [req.user.id, start, end],
+    );
     for (const r of eaten) {
       const d = bucket(r.eaten_at);
       d.calories += r.calories;
@@ -81,9 +82,10 @@ export function dataRouter({ db }) {
       d.count += 1;
     }
 
-    const planned = db
-      .prepare('SELECT scheduled_at, items FROM planned_meals WHERE user_id = ? AND scheduled_at >= ? AND scheduled_at < ?')
-      .all(req.user.id, start, end);
+    const planned = await db.all(
+      'SELECT scheduled_at, items FROM planned_meals WHERE user_id = ? AND scheduled_at >= ? AND scheduled_at < ?',
+      [req.user.id, start, end],
+    );
     for (const r of planned) {
       const d = bucket(r.scheduled_at);
       d.planned += 1;
@@ -97,21 +99,21 @@ export function dataRouter({ db }) {
   });
 
   // Everything for one day (or any window up to 2 days): foods eaten and meals planned in it.
-  router.get('/day', (req, res) => {
+  router.get('/day', async (req, res) => {
     const { start, end } = windowParams(req, 2);
-    const eaten = db
-      .prepare('SELECT * FROM food_logs WHERE user_id = ? AND eaten_at >= ? AND eaten_at < ? ORDER BY eaten_at ASC, id ASC')
-      .all(req.user.id, start, end)
-      .map(foodDto);
-    const planned = db
-      .prepare('SELECT * FROM planned_meals WHERE user_id = ? AND scheduled_at >= ? AND scheduled_at < ? ORDER BY scheduled_at ASC, id ASC')
-      .all(req.user.id, start, end)
-      .map(mealDto);
+    const eaten = (await db.all(
+      'SELECT * FROM food_logs WHERE user_id = ? AND eaten_at >= ? AND eaten_at < ? ORDER BY eaten_at ASC, id ASC',
+      [req.user.id, start, end],
+    )).map(foodDto);
+    const planned = (await db.all(
+      'SELECT * FROM planned_meals WHERE user_id = ? AND scheduled_at >= ? AND scheduled_at < ? ORDER BY scheduled_at ASC, id ASC',
+      [req.user.id, start, end],
+    )).map(mealDto);
     res.json({ eaten, totals: sumMacros(eaten), planned });
   });
 
   // What the home screen needs in one request: today's foods, or else the next planned meal.
-  router.get('/plate', (req, res) => {
+  router.get('/plate', async (req, res) => {
     const start = Number(req.query.start);
     const end = Number(req.query.end);
     if (!Number.isInteger(start) || !Number.isInteger(end) || end <= start || end - start > 2 * DAY_MS) {
@@ -119,15 +121,15 @@ export function dataRouter({ db }) {
     }
     const now = Date.now();
 
-    const eaten = db
-      .prepare('SELECT * FROM food_logs WHERE user_id = ? AND eaten_at >= ? AND eaten_at < ? ORDER BY eaten_at ASC, id ASC')
-      .all(req.user.id, start, end)
-      .map(foodDto);
+    const eaten = (await db.all(
+      'SELECT * FROM food_logs WHERE user_id = ? AND eaten_at >= ? AND eaten_at < ? ORDER BY eaten_at ASC, id ASC',
+      [req.user.id, start, end],
+    )).map(foodDto);
 
-    const upcoming = db
-      .prepare('SELECT * FROM planned_meals WHERE user_id = ? AND scheduled_at >= ? ORDER BY scheduled_at ASC, id ASC LIMIT 10')
-      .all(req.user.id, now)
-      .map(mealDto);
+    const upcoming = (await db.all(
+      'SELECT * FROM planned_meals WHERE user_id = ? AND scheduled_at >= ? ORDER BY scheduled_at ASC, id ASC LIMIT 10',
+      [req.user.id, now],
+    )).map(mealDto);
 
     const mode = eaten.length ? 'eaten' : upcoming.length ? 'planned' : 'empty';
     res.json({
@@ -140,7 +142,7 @@ export function dataRouter({ db }) {
     });
   });
 
-  router.post('/foods', (req, res) => {
+  router.post('/foods', async (req, res) => {
     if (!isObject(req.body)) throw new HttpError(400, 'Invalid food.');
     const food = parseFood(req.body);
     const now = Date.now();
@@ -148,22 +150,23 @@ export function dataRouter({ db }) {
     if (eatenAt > now + 10 * 60_000) throw new HttpError(400, 'That time is in the future. Plan it as a meal instead.');
     if (eatenAt < now - 366 * DAY_MS) throw new HttpError(400, 'That time is too far in the past.');
 
-    const result = db
-      .prepare(`INSERT INTO food_logs
+    const row = await db.get(
+      `INSERT INTO food_logs
         (user_id, name, category, color, variant, grams, calories, protein, carbs, fat, eaten_at, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .run(req.user.id, food.name, food.category, food.color, food.variant, food.grams,
-        food.calories, food.protein, food.carbs, food.fat, eatenAt, now);
-    res.status(201).json({ food: { id: Number(result.lastInsertRowid), ...food, eatenAt } });
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+      [req.user.id, food.name, food.category, food.color, food.variant, food.grams,
+        food.calories, food.protein, food.carbs, food.fat, eatenAt, now],
+    );
+    res.status(201).json({ food: { id: row.id, ...food, eatenAt } });
   });
 
-  router.delete('/foods/:id', (req, res) => {
-    const { changes } = db.prepare('DELETE FROM food_logs WHERE id = ? AND user_id = ?').run(idParam(req), req.user.id);
+  router.delete('/foods/:id', async (req, res) => {
+    const { changes } = await db.run('DELETE FROM food_logs WHERE id = ? AND user_id = ?', [idParam(req), req.user.id]);
     if (!changes) throw new HttpError(404, 'Not found.');
     res.json({ ok: true });
   });
 
-  router.post('/meals', (req, res) => {
+  router.post('/meals', async (req, res) => {
     if (!isObject(req.body)) throw new HttpError(400, 'Invalid meal.');
     const name = text(req.body.name, 'Meal name', { max: 60 });
     const scheduledAt = timestamp(req.body.scheduledAt, 'Time');
@@ -176,15 +179,16 @@ export function dataRouter({ db }) {
     if (rawItems.length > 20) throw new HttpError(400, 'A meal can have at most 20 foods.');
     const items = rawItems.map(parseFood);
 
-    const result = db
-      .prepare('INSERT INTO planned_meals (user_id, name, scheduled_at, items, created_at) VALUES (?, ?, ?, ?, ?)')
-      .run(req.user.id, name, scheduledAt, JSON.stringify(items), now);
-    res.status(201).json({ meal: { id: Number(result.lastInsertRowid), name, scheduledAt, items, totals: sumMacros(items) } });
+    const row = await db.get(
+      'INSERT INTO planned_meals (user_id, name, scheduled_at, items, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id',
+      [req.user.id, name, scheduledAt, JSON.stringify(items), now],
+    );
+    res.status(201).json({ meal: { id: row.id, name, scheduledAt, items, totals: sumMacros(items) } });
   });
 
   // The same meal repeated over a span of days: the client works out the times (in the user's
   // time zone) and the server stores one planned meal per time.
-  router.post('/meals/bulk', (req, res) => {
+  router.post('/meals/bulk', async (req, res) => {
     if (!isObject(req.body)) throw new HttpError(400, 'Invalid meal plan.');
     const name = text(req.body.name, 'Meal name', { max: 60 });
     const now = Date.now();
@@ -201,20 +205,17 @@ export function dataRouter({ db }) {
     if (rawItems.length > 20) throw new HttpError(400, 'A meal can have at most 20 foods.');
     const items = JSON.stringify(rawItems.map(parseFood));
 
-    const insert = db.prepare('INSERT INTO planned_meals (user_id, name, scheduled_at, items, created_at) VALUES (?, ?, ?, ?, ?)');
-    db.exec('BEGIN');
-    try {
-      for (const t of times) insert.run(req.user.id, name, t, items, now);
-      db.exec('COMMIT');
-    } catch (err) {
-      db.exec('ROLLBACK');
-      throw err;
-    }
+    // One multi-row INSERT is a single statement, so either every meal is saved or none is.
+    const rows = times.map(() => '(?, ?, ?, ?, ?)').join(', ');
+    await db.run(
+      `INSERT INTO planned_meals (user_id, name, scheduled_at, items, created_at) VALUES ${rows}`,
+      times.flatMap((t) => [req.user.id, name, t, items, now]),
+    );
     res.status(201).json({ created: times.length });
   });
 
-  router.delete('/meals/:id', (req, res) => {
-    const { changes } = db.prepare('DELETE FROM planned_meals WHERE id = ? AND user_id = ?').run(idParam(req), req.user.id);
+  router.delete('/meals/:id', async (req, res) => {
+    const { changes } = await db.run('DELETE FROM planned_meals WHERE id = ? AND user_id = ?', [idParam(req), req.user.id]);
     if (!changes) throw new HttpError(404, 'Not found.');
     res.json({ ok: true });
   });
