@@ -1,0 +1,21 @@
+{
+  "name": "macroplate",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Macro tracking web app (mobile friendly) that shows what you ate on a 3D plate.",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server/index.js",
+    "start:lan": "node --disable-warning=ExperimentalWarning server/index.js --lan",
+    "dev": "node --disable-warning=ExperimentalWarning --watch server/index.js",
+    "test": "node --disable-warning=ExperimentalWarning --test"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "express": "^5.3.0",
+    "three": "^0.187.0"
+  }
+}

@@ -1,0 +1,29 @@
+# One-click hosting on Render (https://render.com): New > Blueprint > pick this repository.
+# Render builds it, runs it behind HTTPS, and gives you a public https://<name>.onrender.com link.
+services:
+  - type: web
+    name: macroplate
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "22"            # node:sqlite needs Node 22.13 or newer
+      - key: HOST
+        value: 0.0.0.0         # listen on all interfaces inside the container
+      - key: COOKIE_SECURE
+        value: "1"             # sign-in cookie only over HTTPS
+      - key: TRUST_PROXY
+        value: "true"          # Render terminates HTTPS in front of the app
+      - key: EMAIL_PEPPER
+        generateValue: true    # secret for hashing e-mails; generated once and kept across deploys
+
+    # The free plan has no persistent disk, so the SQLite database (accounts, meals) is reset
+    # whenever the service restarts or redeploys. That is fine for a demo. To keep data, use a
+    # paid plan and uncomment this, plus an environment variable DB_FILE=/var/data/macroplate.db
+    # disk:
+    #   name: data
+    #   mountPath: /var/data
+    #   sizeGB: 1

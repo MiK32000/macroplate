@@ -1,0 +1,96 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import express from 'express';
+import { authRouter, requireAuth } from './routes/auth.js';
+import { dataRouter } from './routes/data.js';
+
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PUBLIC_DIR = path.join(ROOT, 'public');
+const THREE_DIR = path.join(ROOT, 'node_modules', 'three');
+
+/**
+ * The page needs one inline <script type="importmap"> (it maps `three` to a local file).
+ * Instead of allowing all inline scripts, allow exactly that block by its SHA-256 hash.
+ */
+function buildCsp() {
+  const html = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
+  const match = html.match(/<script type="importmap">([\s\S]*?)<\/script>/);
+  const hash = match ? `'sha256-${crypto.createHash('sha256').update(match[1]).digest('base64')}'` : '';
+  return [
+    "default-src 'self'",
+    `script-src 'self' ${hash}`.trim(),
+    "style-src 'self'",
+    "img-src 'self' data:",
+    "connect-src 'self'",
+    "manifest-src 'self'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; ');
+}
+
+export function createApp({ db, pepper, bcryptRounds = 12, cookieSecure = false, limits = {} }) {
+  const ctx = { db, pepper, bcryptRounds, cookieSecure, limits };
+  const app = express();
+  app.disable('x-powered-by');
+  if (process.env.TRUST_PROXY) app.set('trust proxy', process.env.TRUST_PROXY === 'true' ? 1 : process.env.TRUST_PROXY);
+
+  const csp = buildCsp();
+  app.use((req, res, next) => {
+    res.set({
+      'Content-Security-Policy': csp,
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'DENY',
+      'Referrer-Policy': 'no-referrer',
+      'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+    });
+    next();
+  });
+
+  // ---- API -------------------------------------------------------------
+  app.use('/api', (req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+      // CSRF defence in depth on top of SameSite=Lax cookies: same-origin only, JSON only.
+      const origin = req.get('origin');
+      if (origin) {
+        let host = null;
+        try { host = new URL(origin).host; } catch { /* fall through */ }
+        if (host !== req.get('host')) return res.status(403).json({ error: 'Cross-site request blocked.' });
+      }
+      if (!(req.get('content-type') || '').startsWith('application/json')) {
+        return res.status(415).json({ error: 'Expected JSON.' });
+      }
+    }
+    next();
+  });
+  app.use('/api', express.json({ limit: '20kb' }));
+  app.use('/api/auth', authRouter(ctx));
+  app.use('/api', requireAuth(ctx), dataRouter(ctx));
+  app.use('/api', (req, res) => res.status(404).json({ error: 'Not found.' }));
+
+  // ---- Static files ----------------------------------------------------
+  // Only the two Three.js folders the page needs are exposed, not the whole package.
+  app.use('/vendor/three/build', express.static(path.join(THREE_DIR, 'build'), { maxAge: '1d', index: false }));
+  app.use('/vendor/three/examples/jsm', express.static(path.join(THREE_DIR, 'examples', 'jsm'), { maxAge: '1d', index: false }));
+  app.use(express.static(PUBLIC_DIR));
+
+  // ---- Errors ----------------------------------------------------------
+  // eslint-disable-next-line no-unused-vars
+  app.use((err, req, res, next) => {
+    const status = err.status || err.statusCode || 500;
+    if (status >= 500) console.error(err);
+    const message = err.expose && status < 500 ? err.message : status < 500 ? 'Bad request.' : 'Something went wrong.';
+    res.status(status).json({ error: message });
+  });
+
+  // Housekeeping: drop expired sessions now and hourly.
+  const purge = () => db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(Date.now());
+  purge();
+  setInterval(purge, 60 * 60_000).unref();
+
+  return app;
+}

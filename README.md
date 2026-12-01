@@ -1,0 +1,100 @@
+# MacroPlate
+
+A mobile-friendly macro tracking web app. Sign in, and the home screen shows what you
+ate today on a 3D plate. If you haven't eaten yet today it shows your next planned meal
+(see-through) with its time, and if nothing is planned it shows an empty plate.
+
+## Getting around
+
+Everything is one page. Home is in the middle and the other screens sit around it:
+
+```
+                 up: item macros
+   left: settings      HOME      right: calendar
+                 down: plate totals
+```
+
+| Key | Swipe (default) | From home | Coming back |
+| --- | --- | --- | --- |
+| left arrow | swipe left | Settings: theme, accent, plate and background, spin, daily calorie limit, default serving sizes, swipe direction, week start | right arrow |
+| right arrow | swipe right | Calendar: month by default; **+** zooms to a week, **−** zooms out to the year; ring per day vs. your calorie limit; faded days have no records; plan a meal across a span of days | left arrow |
+| up arrow | swipe up | Item macros: the plate drops to the lower half and the camera turns and zooms to one food at a time. Left/right arrows (or swipes) step through the foods | down arrow |
+| down arrow | swipe down | Totals: calories against your limit, protein/carbs/fat split, per-food breakdown | up arrow |
+
+- `Esc` goes home from any screen (inside a text box it first leaves the box). Arrow keys are ignored while you are typing in a field.
+- On the plate itself a slow drag turns the plate; a quick flick changes screen.
+- Settings has a swipe option: "Match arrow keys" (swipe left = left arrow) or "Drag the page" (swipe right reaches Settings).
+- Calendar: up/down arrows move to the previous/next month, week or year; `T` jumps to today. Zoom with + and −, ctrl + scroll, a trackpad pinch, or a two-finger pinch on a phone. Double-click a day to zoom to its week.
+- The browser's Back button returns home from any screen.
+
+## Run it
+
+Needs Node 22.13+ (built-in SQLite). Dependencies: Express, bcryptjs, Three.js.
+
+```powershell
+npm install
+npm run dev          # http://localhost:3000  (restarts on server changes)
+npm run start:lan    # also reachable from your phone on the same Wi-Fi (prints the URL)
+npm test             # backend tests
+```
+
+On a phone, open the printed address and use "Add to Home Screen" to install it like an app.
+
+## Put it online
+
+GitHub only stores the code; the app needs a server and a database, so it must run on a host.
+`render.yaml` is a ready-made config for [Render](https://render.com):
+
+1. Sign in to Render with GitHub, then **New > Blueprint** and pick this repository.
+2. Apply the blueprint. After the build finishes, Render shows the public `https://….onrender.com` link.
+3. Open it on a phone and use "Add to Home Screen".
+
+On Render's free plan the database lives on a temporary disk, so accounts and meals reset when
+the service restarts (and it sleeps after ~15 minutes idle). For a demo that is fine. To keep
+data, use a paid plan, add a disk, and set `DB_FILE` (see the comments in `render.yaml`).
+Any host that runs Node 22.13+ works: run `npm ci` then `npm start`, set `HOST=0.0.0.0`,
+`COOKIE_SECURE=1`, `TRUST_PROXY=true`, and a long random `EMAIL_PEPPER`.
+
+## How it is built
+
+| Part | Where |
+| --- | --- |
+| Server, security headers, static files | `server/app.js` |
+| Sign up / sign in / sign out / sessions | `server/routes/auth.js` |
+| Plate data, food log, planned meals | `server/routes/data.js` |
+| Hashing helpers, rate limiter | `server/security.js` |
+| SQLite schema | `server/db.js` |
+| Input validation | `server/validate.js` |
+| Per-user settings, calendar totals, day detail, multi-day meal plans | `server/settings.js`, `server/routes/settings.js`, `server/routes/data.js` |
+| Page markup and styles | `public/index.html`, `public/css/styles.css` |
+| Boot, sign-in screen, home screen | `public/js/app.js` |
+| Moving between screens: arrow keys, swipes, slide transitions, Back button | `public/js/nav.js` |
+| Item macros and plate totals screens | `public/js/plate-views.js` |
+| Settings screen | `public/js/settings-view.js`, `public/js/appearance.js` |
+| Calendar screen (month / week / year, rings) | `public/js/calendar-view.js`, `public/js/ring.js` |
+| Add food / plan meal sheet (default servings, repeat over days) | `public/js/sheet.js` |
+| 3D scene: plate, camera moves, focus on one food | `public/js/plate.js` |
+| Procedural 3D food models | `public/js/food-models.js` |
+| Food catalogue (nutrition per 100 g, which 3D model each food uses) | `public/js/foods.js` |
+
+## Privacy and security
+
+- **Password:** bcrypt (cost 12, random salt per password). Never stored or logged in plain text.
+- **Email:** stored only as an HMAC-SHA256 hash, keyed with a secret that lives in
+  `data/secrets.json` (outside the database). The address itself is never saved, so the
+  app cannot e-mail you. Back up `data/secrets.json` together with the database: without
+  it nobody can sign in. Set the `EMAIL_PEPPER` environment variable to supply your own.
+- **Sessions:** random 256-bit token in an `HttpOnly`, `SameSite=Lax` cookie (add `Secure`
+  by running behind HTTPS with `COOKIE_SECURE=1`). The database stores only a SHA-256 of it.
+- **Isolation:** every query filters on the signed-in user's id, so you can only read or
+  change your own data. `npm test` covers this.
+- **Abuse limits:** login attempts are limited per account and per IP; sign-ups per IP.
+- **Browser:** strict Content-Security-Policy, same-origin + JSON-only writes (CSRF), and
+  user text is only ever inserted as text, never as HTML.
+
+`data/` (database and secrets) and `node_modules/` are git-ignored.
+
+## Notes
+
+- Nutrition numbers in `foods.js` are approximate values per 100 g.
+- The plate shows up to 9 foods at a time (the latest ones); totals count everything.

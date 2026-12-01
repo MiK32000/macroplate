@@ -1,0 +1,237 @@
+import { ACCENTS, BACKGROUNDS, PLATE_STYLES, THEMES } from './appearance.js';
+import { api } from './api.js';
+import { clear, h } from './dom.js';
+import { kcal, toast } from './format.js';
+import { CATEGORY_META, PRESETS, macrosFor, servingFor } from './foods.js';
+import { DEFAULT_SETTINGS, emit, state } from './state.js';
+
+const $ = (selector) => document.querySelector(selector);
+
+/** Applies the saved look to the page and the 3D plate. Called after sign-in and on every change. */
+export function applySettings() {
+  const s = state.settings;
+  const root = document.documentElement;
+  root.dataset.theme = s.theme;
+  root.dataset.accent = s.accent;
+  root.dataset.bg = s.background;
+  $('#view-home').classList.toggle('no-hints', !s.hints);
+  state.scene?.setAppearance({ plate: s.plate, spin: s.spin });
+  try {
+    localStorage.setItem('mp-look', JSON.stringify({ theme: s.theme, accent: s.accent }));
+  } catch { /* private mode: the look is simply re-applied from the server next time */ }
+}
+
+/** Restores the last theme/accent before sign-in so the sign-in screen does not flash the wrong colors. */
+export function applyRememberedLook() {
+  try {
+    const look = JSON.parse(localStorage.getItem('mp-look') ?? 'null');
+    if (look?.theme) document.documentElement.dataset.theme = look.theme;
+    if (look?.accent) document.documentElement.dataset.accent = look.accent;
+  } catch { /* ignore */ }
+}
+
+/* ------------------------------------------------------------------ saving */
+
+let saveTimer = 0;
+function setStatus(text) {
+  $('#settings-status').textContent = text;
+}
+
+function scheduleSave() {
+  setStatus('Saving…');
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    try {
+      await api.saveSettings(state.settings);
+      setStatus('Saved');
+    } catch (err) {
+      setStatus('Not saved');
+      toast(err.message, true);
+    }
+  }, 500);
+}
+
+function change(patch) {
+  Object.assign(state.settings, patch);
+  applySettings();
+  emit('settings-changed', Object.keys(patch));
+  scheduleSave();
+}
+
+/* ----------------------------------------------------------------- widgets */
+
+function section(title, description, ...children) {
+  return h('section', { class: 'card' },
+    h('h2', { class: 'card-title', text: title }),
+    description && h('p', { class: 'card-desc', text: description }),
+    ...children);
+}
+
+function segmented(label, options, value, onPick) {
+  const group = h('div', { class: 'segmented', role: 'group', 'aria-label': label });
+  for (const opt of options) {
+    const button = h('button', { type: 'button', class: 'seg', text: opt.label, 'aria-pressed': String(opt.id === value) });
+    button.addEventListener('click', () => {
+      for (const b of group.children) b.setAttribute('aria-pressed', String(b === button));
+      onPick(opt.id);
+    });
+    group.append(button);
+  }
+  return group;
+}
+
+function swatches(label, options, value, onPick, paint) {
+  const wrap = h('div', { class: 'swatches', role: 'group', 'aria-label': label });
+  for (const opt of options) {
+    const button = h('button', { type: 'button', class: 'swatch', 'aria-pressed': String(opt.id === value), 'aria-label': opt.label, title: opt.label,
+      onclick: () => {
+        for (const b of wrap.children) b.setAttribute('aria-pressed', String(b === button));
+        onPick(opt.id);
+      } },
+    h('span', { class: 'swatch-chip' }), h('span', { class: 'swatch-label', text: opt.label }));
+    paint(button.firstChild, opt);
+    wrap.append(button);
+  }
+  return wrap;
+}
+
+function toggle(label, hint, checked, onChange) {
+  const input = h('input', { type: 'checkbox', class: 'switch', checked, onchange: () => onChange(input.checked) });
+  return h('label', { class: 'toggle-row' },
+    h('span', { class: 'toggle-text' }, h('span', { class: 'toggle-label', text: label }), hint && h('span', { class: 'field-hint', text: hint })),
+    input);
+}
+
+/* ------------------------------------------------------------------- build */
+
+function lookPreview() {
+  const preview = h('div', { class: 'look-preview', 'aria-hidden': 'true' },
+    h('div', { class: 'look-plate' }, h('span', { class: 'look-food a' }), h('span', { class: 'look-food b' }), h('span', { class: 'look-food c' })));
+  const paint = () => {
+    const style = PLATE_STYLES[state.settings.plate] ?? PLATE_STYLES.classic;
+    preview.firstChild.style.setProperty('--plate', style.plate);
+    preview.firstChild.style.setProperty('--rim', style.rim);
+  };
+  paint();
+  preview.repaint = paint;
+  return preview;
+}
+
+function servingRows() {
+  const list = h('div', { class: 'serving-list' });
+  const rows = [];
+  for (const preset of PRESETS) {
+    const input = h('input', {
+      class: 'input serving-input', type: 'number', inputmode: 'numeric', min: '1', max: '5000', step: '5',
+      'aria-label': `Default serving of ${preset.name} in grams`,
+    });
+    const info = h('span', { class: 'serving-kcal' });
+    const reset = h('button', { type: 'button', class: 'btn-link', text: 'Reset', 'aria-label': `Reset ${preset.name} to ${preset.serving} g` });
+    const row = h('div', { class: 'serving-row' },
+      h('span', { class: 'dot', style: { '--dot': preset.color ?? CATEGORY_META[preset.category].color } }),
+      h('span', { class: 'serving-name', text: preset.name }),
+      info, input, h('span', { class: 'unit', text: 'g' }), reset);
+
+    const paint = () => {
+      const grams = servingFor(preset, state.settings);
+      input.value = String(grams);
+      info.textContent = kcal(macrosFor(preset.per100, grams).calories);
+      reset.hidden = grams === preset.serving;
+    };
+    const commit = (grams) => {
+      const servings = { ...state.settings.servings };
+      if (grams === preset.serving) delete servings[preset.id];
+      else servings[preset.id] = grams;
+      change({ servings });
+      paint();
+    };
+    input.addEventListener('change', () => {
+      const grams = Math.round(Number(input.value));
+      if (!Number.isFinite(grams) || grams < 1 || grams > 5000) { paint(); toast('Enter a serving between 1 and 5000 g.', true); return; }
+      commit(grams);
+    });
+    reset.addEventListener('click', () => commit(preset.serving));
+    paint();
+    rows.push({ preset, row, paint });
+    list.append(row);
+  }
+  list.repaintAll = () => rows.forEach((r) => r.paint());
+  list.filter = (q) => rows.forEach((r) => { r.row.hidden = Boolean(q) && !r.preset.name.toLowerCase().includes(q); });
+  return list;
+}
+
+export function renderSettings() {
+  const s = state.settings;
+  const body = clear($('#settings-body'));
+  const preview = lookPreview();
+  const servings = servingRows();
+
+  const limit = h('input', {
+    class: 'input', type: 'number', inputmode: 'numeric', min: '500', max: '10000', step: '50', value: s.calorieLimit,
+    'aria-label': 'Daily calorie limit',
+  });
+  limit.addEventListener('change', () => {
+    const n = Math.round(Number(limit.value));
+    if (!Number.isFinite(n) || n < 500 || n > 10000) { limit.value = String(state.settings.calorieLimit); toast('Pick a limit between 500 and 10,000 kcal.', true); return; }
+    limit.value = String(n);
+    change({ calorieLimit: n });
+  });
+
+  const search = h('input', { class: 'input', type: 'search', placeholder: 'Search foods…', autocomplete: 'off', 'aria-label': 'Search foods' });
+  search.addEventListener('input', () => servings.filter(search.value.trim().toLowerCase()));
+
+  body.append(
+    section('Home screen', 'How the plate and the app look.',
+      preview,
+      h('div', { class: 'setting' }, h('span', { class: 'field-label', text: 'Theme' }),
+        segmented('Theme', THEMES, s.theme, (theme) => change({ theme }))),
+      h('div', { class: 'setting' }, h('span', { class: 'field-label', text: 'Accent color' }),
+        swatches('Accent color', ACCENTS, s.accent, (accent) => change({ accent }),
+          (chip, opt) => { chip.dataset.accent = opt.id; })),
+      h('div', { class: 'setting' }, h('span', { class: 'field-label', text: 'Plate' }),
+        swatches('Plate style', Object.entries(PLATE_STYLES).map(([id, v]) => ({ id, label: v.label })), s.plate,
+          (plate) => { change({ plate }); preview.repaint(); },
+          (chip, opt) => {
+            chip.classList.add('plate-chip');
+            chip.style.setProperty('--plate', PLATE_STYLES[opt.id].plate);
+            chip.style.setProperty('--rim', PLATE_STYLES[opt.id].rim);
+          })),
+      h('div', { class: 'setting' }, h('span', { class: 'field-label', text: 'Background' }),
+        swatches('Background', BACKGROUNDS, s.background, (background) => change({ background }),
+          (chip, opt) => { chip.classList.add('bg-chip'); chip.dataset.bg = opt.id; })),
+      toggle('Spin the plate slowly', 'The plate turns by itself on the home screen.', s.spin, (spin) => change({ spin })),
+      toggle('Show arrow buttons', 'Buttons around the plate for each screen. The arrow keys and swipes always work.', s.hints, (hints) => change({ hints }))),
+
+    section('Daily calorie limit', 'Used for the rings on the calendar and the plate totals.',
+      h('label', { class: 'field limit-field' }, h('span', { class: 'field-label', text: 'Calories per day' }),
+        h('span', { class: 'with-unit' }, limit, h('span', { class: 'unit', text: 'kcal' })))),
+
+    section('Default serving sizes', 'How many grams are filled in when you add a food to your plate or to a planned meal. You can still change the amount each time.',
+      search, servings,
+      h('button', {
+        type: 'button', class: 'btn btn-ghost', text: 'Reset all servings',
+        onclick: () => { change({ servings: {} }); servings.repaintAll(); },
+      })),
+
+    section('Navigation', 'Arrow keys move between screens; on a phone, swipe the same way.',
+      h('div', { class: 'setting' }, h('span', { class: 'field-label', text: 'Swiping' }),
+        segmented('Swipe direction', [{ id: 'arrows', label: 'Match arrow keys' }, { id: 'natural', label: 'Drag the page' }], s.swipe, (swipe) => change({ swipe })),
+        h('p', { class: 'field-hint', text: 'Match arrow keys: swipe left = left arrow (Settings). Drag the page: swipe right to reach Settings, like pulling the page along.' })),
+      h('div', { class: 'setting' }, h('span', { class: 'field-label', text: 'Calendar week starts on' }),
+        segmented('Week start', [{ id: 0, label: 'Sunday' }, { id: 1, label: 'Monday' }], s.weekStart, (weekStart) => change({ weekStart })))),
+
+    section('Account', `Signed in as ${state.user?.displayName ?? ''}.`,
+      h('div', { class: 'row-buttons' },
+        h('button', { type: 'button', class: 'btn btn-ghost', text: 'Sign out', onclick: () => emit('sign-out') }),
+        h('button', {
+          type: 'button', class: 'btn btn-ghost danger', text: 'Reset all settings',
+          onclick: () => {
+            if (!window.confirm('Reset the look, calorie limit, serving sizes and navigation options to their defaults?')) return;
+            Object.assign(state.settings, structuredClone(DEFAULT_SETTINGS));
+            applySettings();
+            emit('settings-changed', Object.keys(DEFAULT_SETTINGS));
+            scheduleSave();
+            renderSettings();
+          },
+        }))));
+}

@@ -1,0 +1,283 @@
+import { api } from './api.js';
+import { h } from './dom.js';
+import {
+  kcal, plural, startOfDay, toast, untilLabel, whenLabel,
+} from './format.js';
+import { enterCalendar, initCalendar } from './calendar-view.js';
+import { nav } from './nav.js';
+import {
+  currentItemIndex, initPlateViews, renderItems, renderTotals, resetItems,
+} from './plate-views.js';
+import { applyRememberedLook, applySettings, renderSettings } from './settings-view.js';
+import { initSheet } from './sheet.js';
+import {
+  DEFAULT_SETTINGS, on, plateItems, state,
+} from './state.js';
+
+const $ = (selector) => document.querySelector(selector);
+
+applyRememberedLook();
+
+/* -------------------------------------------------------------- auth screen */
+
+function showAuth() {
+  $('#app-view').hidden = true;
+  $('#auth-view').hidden = false;
+  document.title = 'MacroPlate';
+}
+
+function setAuthTab(which) {
+  const login = which === 'login';
+  $('#tab-login').setAttribute('aria-selected', String(login));
+  $('#tab-register').setAttribute('aria-selected', String(!login));
+  $('#form-login').hidden = !login;
+  $('#form-register').hidden = login;
+  for (const el of document.querySelectorAll('.form-error')) el.textContent = '';
+}
+$('#tab-login').addEventListener('click', () => setAuthTab('login'));
+$('#tab-register').addEventListener('click', () => setAuthTab('register'));
+
+for (const button of document.querySelectorAll('.pw-toggle')) {
+  button.addEventListener('click', () => {
+    const input = button.parentElement.querySelector('input');
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    button.textContent = show ? 'Hide' : 'Show';
+    button.setAttribute('aria-pressed', String(show));
+  });
+}
+
+function wireAuthForm(form, action) {
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const error = form.querySelector('.form-error');
+    const submit = form.querySelector('button[type="submit"]');
+    error.textContent = '';
+    submit.disabled = true;
+    try {
+      const { user } = await action(Object.fromEntries(new FormData(form)));
+      form.reset();
+      await enterApp(user);
+    } catch (err) {
+      error.textContent = err.message;
+    } finally {
+      submit.disabled = false;
+    }
+  });
+}
+wireAuthForm($('#form-login'), (v) => api.login({ email: v.email, password: v.password }));
+wireAuthForm($('#form-register'), (v) =>
+  api.register({ displayName: v.displayName, email: v.email, password: v.password }));
+
+/* ---------------------------------------------------------------- app shell */
+
+async function enterApp(user) {
+  state.user = user;
+  try {
+    const { settings } = await api.settings();
+    state.settings = { ...DEFAULT_SETTINGS, ...settings };
+  } catch {
+    state.settings = { ...DEFAULT_SETTINGS };
+  }
+  $('#user-name').textContent = user.displayName;
+  $('#auth-view').hidden = true;
+  $('#app-view').hidden = false;
+  nav.reset();
+  document.title = 'MacroPlate · Your plate';
+  applySettings();
+
+  if (!state.scene) {
+    try {
+      const { createPlateScene } = await import('./plate.js');
+      state.scene = createPlateScene($('#plate-canvas'));
+    } catch (err) {
+      console.error('3D plate failed to load', err);
+    }
+    if (!state.scene) {
+      $('#plate-canvas').append(h('p', { class: 'canvas-fallback', text: "This device can't show the 3D plate, but you can still log, plan and browse your history." }));
+    } else {
+      applySettings();
+      layoutScene();
+    }
+  }
+  await refresh();
+  showTipOnce();
+}
+
+function leaveApp() {
+  clearTimeout(refreshTimer);
+  state.scene?.dispose();
+  state.scene = null;
+  state.data = null;
+  state.user = null;
+  $('#plate-canvas').replaceChildren();
+  if ($('#sheet').open) $('#sheet').close();
+  nav.reset();
+  document.documentElement.dataset.theme = 'auto';
+  showAuth();
+  setAuthTab('login');
+  $('#login-email').focus();
+}
+
+on('sign-out', async () => {
+  try { await api.logout(); } catch { /* the cookie is cleared server-side if reachable; leave either way */ }
+  leaveApp();
+});
+
+function showTipOnce() {
+  try {
+    if (localStorage.getItem('mp-tip')) return;
+    localStorage.setItem('mp-tip', '1');
+  } catch { return; }
+  toast('Tip: use the arrow keys, or swipe, to move around.');
+}
+
+let refreshTimer = 0;
+async function refresh() {
+  const now = new Date();
+  const start = startOfDay(now).getTime();
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
+  try {
+    state.data = await api.plate(start, end);
+  } catch (err) {
+    if (err.status === 401) return leaveApp();
+    toast(err.message, true);
+    return;
+  }
+  render();
+
+  // Re-evaluate when the planned meal's time passes or the day rolls over, whichever is first.
+  clearTimeout(refreshTimer);
+  const next = state.data.next?.scheduledAt ?? Infinity;
+  const wait = Math.min(next, end) - Date.now() + 500;
+  refreshTimer = setTimeout(refresh, Math.min(Math.max(wait, 1000), 2 ** 31 - 1));
+}
+
+on('mutated', refresh);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && !$('#app-view').hidden) refresh();
+});
+setInterval(() => {
+  if (state.data?.mode === 'planned' && !$('#app-view').hidden) renderHero();
+}, 30_000);
+
+/* -------------------------------------------------------------------- home */
+
+function renderHero() {
+  const d = state.data;
+  if (!d) return;
+  const badge = $('#hero-badge');
+  const title = $('#hero-title');
+  const sub = $('#hero-sub');
+  badge.dataset.mode = d.mode;
+
+  if (d.mode === 'eaten') {
+    badge.textContent = 'Eaten today';
+    title.textContent = 'Today on your plate';
+    const hidden = d.eaten.length > 9 ? ' · showing the latest 9' : '';
+    sub.textContent = `${plural(d.eaten.length, 'item')} · ${kcal(d.totals.calories)} so far${hidden}`;
+  } else if (d.mode === 'planned') {
+    const isToday = new Date(d.next.scheduledAt) < new Date(startOfDay(new Date()).getTime() + 86_400_000);
+    badge.textContent = 'Up next';
+    title.textContent = d.next.name;
+    sub.textContent = `${whenLabel(d.next.scheduledAt)}${isToday ? ` (${untilLabel(d.next.scheduledAt)})` : ''} · nothing eaten yet today`;
+  } else {
+    badge.textContent = 'Nothing yet';
+    title.textContent = 'Your plate is empty';
+    sub.textContent = 'Log what you eat, or plan your next meal, with the Add button.';
+  }
+}
+
+function render() {
+  const items = plateItems();
+  renderHero();
+  state.scene?.setItems(items, { ghost: state.data.mode === 'planned' });
+  if (nav.current === 'items') { renderItems(); state.scene?.focusItem(currentItemIndex()); }
+  if (nav.current === 'totals') renderTotals();
+  $('#plate-canvas').setAttribute('aria-label', items.length
+    ? `3D plate showing ${items.map((i) => i.name).join(', ')}`
+    : '3D view of an empty plate');
+}
+
+on('settings-changed', () => {
+  if (state.data) { renderTotals(); renderHero(); }
+});
+
+/* ------------------------------------------------------- scene and screens */
+
+/** How much of the screen (px) the panels cover, so the plate is framed in the free area. */
+function homeLayout() {
+  const caption = $('#home-caption').getBoundingClientRect();
+  return { top: caption.bottom > 0 ? caption.bottom + 6 : 130, bottom: 92 };
+}
+
+function layoutFor(view) {
+  const scene = state.scene;
+  if (!scene) return;
+  if (view === 'items') {
+    const card = $('#view-items');
+    card.hidden = false;
+    // The bottom 64 px is kept clear for the "back to plate" button.
+    scene.setLayout({ top: card.querySelector('[data-slide]').offsetHeight, bottom: 64 });
+  } else if (view === 'totals') {
+    const card = $('#view-totals');
+    card.hidden = false;
+    scene.setLayout({ top: 60, bottom: card.querySelector('[data-slide]').offsetHeight });
+  } else {
+    $('#view-home').hidden = false;
+    scene.setLayout(homeLayout());
+  }
+}
+
+function layoutScene() { layoutFor(nav.current); }
+
+let resizeFrame = 0;
+window.addEventListener('resize', () => {
+  cancelAnimationFrame(resizeFrame);
+  resizeFrame = requestAnimationFrame(layoutScene);
+});
+for (const card of document.querySelectorAll('#view-items [data-slide], #view-totals [data-slide]')) {
+  new ResizeObserver(() => { if (!card.closest('[hidden]')) layoutScene(); }).observe(card);
+}
+
+nav.init({
+  onStart(to, from) {
+    const scene = state.scene;
+    scene?.setPaused(false);
+    if (to === 'settings') renderSettings();
+    if (to === 'calendar') enterCalendar();
+    if (to === 'items') {
+      renderItems();
+      layoutFor('items');
+      scene?.setMode('items');
+      resetItems();
+    } else if (to === 'totals') {
+      renderTotals();
+      layoutFor('totals');
+      scene?.setMode('totals');
+    } else if (to === 'home') {
+      layoutFor('home');
+      scene?.setMode('home');
+    }
+  },
+  onSettled(to) {
+    // A full-screen page covers the plate, so stop drawing it until we come back.
+    if (to === 'settings' || to === 'calendar') state.scene?.setPaused(true);
+    if (to === 'home') layoutScene();
+  },
+});
+
+initPlateViews();
+initSheet();
+initCalendar();
+
+/* --------------------------------------------------------------------- boot */
+
+(async function boot() {
+  try {
+    const { user } = await api.me();
+    await enterApp(user);
+  } catch {
+    showAuth();
+  }
+})();
