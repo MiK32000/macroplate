@@ -51,15 +51,44 @@ products, not menu items. For exact numbers use the restaurant's own nutrition p
 Set a free key from <https://fdc.nal.usda.gov/api-key-signup> as `FDC_API_KEY` (in Render's Environment tab, or your shell for local use).
 Without one the shared `DEMO_KEY` is used, which is limited to a handful of requests per hour for everyone and is usually exhausted.
 
+## Where your data lives, and moving it between devices
+
+**Your meals, plans, settings and display name are stored only on the device you are using**, in the
+browser's own database (IndexedDB), one per account. The online database holds just a one-way hash
+of your email, a bcrypt hash of your password, a random account id and sign-in sessions. So a phone
+and a laptop share the same login but each keeps its own data, and nothing about what you eat is ever
+sent to the server (the only requests are sign-in and the restaurant lookup, which sends the search words).
+
+To use the same data on a second device, move it yourself:
+
+1. On the device that has your data: **Settings > Your data > Send to another device**. Choose a passphrase
+   (8+ characters) and create the backup file. It is encrypted (AES-256-GCM, key from PBKDF2-SHA256 with
+   600,000 rounds), so it is safe to e-mail to yourself or keep in a cloud drive.
+2. Move the file across: the phone's Share button (AirDrop, Nearby Share, messages, mail), a USB stick, or any drive.
+3. On the other device sign in with the same email and password, then **Settings > Your data > Receive from another device**.
+   Pick the file, enter the passphrase, and choose **Add to what is here** (safe, can be repeated: nothing is added twice)
+   or **Replace what is here**.
+
+Things to know:
+
+- **There is no online copy.** Clearing the browser's site data, uninstalling the home-screen app, or losing the device
+  loses the data. The app reminds you to back up after 30 days, and **Settings > Your data** has a button to ask the browser
+  to keep the data. On iPhone, Safari may clear a site's storage after about 7 days of not opening it; adding MacroPlate to the
+  Home Screen and making a backup now and then avoids that.
+- The data on the device itself is not encrypted (like any website's local storage); only the backup file is.
+- Adding from a backup never deletes anything, so an entry deleted on one device comes back if the other device still has it.
+- Backups need a secure page: https:// (as on Render) or `localhost`.
+- Data saved on the server by an earlier version is moved onto the device the first time you sign in, then deleted from the server.
+
 ## Run it
 
-Needs Node 22.13+ (built-in SQLite). Dependencies: Express, bcryptjs, Three.js.
+Needs Node 22.13+ (built-in SQLite). Dependencies: Express, bcryptjs, pg, Three.js.
 
 ```powershell
 npm install
 npm run dev          # http://localhost:3000  (restarts on server changes)
 npm run start:lan    # also reachable from your phone on the same Wi-Fi (prints the URL)
-npm test             # backend tests, run on both SQLite and a real Postgres engine (PGlite)
+npm test             # server tests on SQLite and a real Postgres engine (PGlite, also over the network), plus on-device storage and backup tests
 ```
 
 On a phone, open the printed address and use "Add to Home Screen" to install it like an app.
@@ -73,11 +102,12 @@ GitHub only stores the code; the app needs a server and a database, so it must r
 2. Apply the blueprint. After the build finishes, Render shows the public `https://….onrender.com` link.
 3. Open it on a phone and use "Add to Home Screen".
 
-### Keep your data: a free hosted database (Neon)
+### Keep accounts across restarts: a free hosted database (Neon)
 
 Render's free web service has a temporary disk and sleeps after ~15 minutes idle, so on its own
-accounts and meals reset on every restart or deploy. Point the app at a free hosted Postgres
-database and they persist:
+the accounts (email hash, password hash) reset on every restart or deploy; meals are unaffected
+because they live on your devices. Point the app at a free hosted Postgres database and the
+accounts persist too. The database stays tiny: it never holds meals, plans or settings.
 
 1. Create a free project at [neon.com](https://neon.com) (sign in with GitHub, no card needed).
    Pick the region closest to your Render service.
@@ -100,11 +130,12 @@ Any host that runs Node 22.13+ works: run `npm ci` then `npm start`, set `HOST=0
 | --- | --- |
 | Server, security headers, static files | `server/app.js` |
 | Sign up / sign in / sign out / sessions | `server/routes/auth.js` |
-| Plate data, food log, planned meals | `server/routes/data.js` |
 | Hashing helpers, rate limiter | `server/security.js` |
-| SQLite schema | `server/db.js` |
-| Input validation | `server/validate.js` |
-| Per-user settings, calendar totals, day detail, multi-day meal plans | `server/settings.js`, `server/routes/settings.js`, `server/routes/data.js` |
+| Database layer (accounts and sessions only; SQLite or Postgres) | `server/db.js` |
+| One-time move of older server-side data onto the device | `server/routes/legacy.js` |
+| On-device data: IndexedDB store, food/meal rules, plate and calendar totals, settings | `public/js/data/store.js`, `records.js`, `local.js`, `settings.js` |
+| Encrypted backup file (create, read, validate, merge) | `public/js/data/backup.js` |
+| Send / Receive dialog for moving data between devices | `public/js/transfer-view.js` |
 | Page markup and styles | `public/index.html`, `public/css/styles.css` |
 | Boot, sign-in screen, home screen | `public/js/app.js` |
 | Moving between screens: arrow keys, swipes, slide transitions, Back button | `public/js/nav.js` |
@@ -128,8 +159,10 @@ Any host that runs Node 22.13+ works: run `npm ci` then `npm start`, set `HOST=0
   it nobody can sign in. Set the `EMAIL_PEPPER` environment variable to supply your own.
 - **Sessions:** random 256-bit token in an `HttpOnly`, `SameSite=Lax` cookie (add `Secure`
   by running behind HTTPS with `COOKIE_SECURE=1`). The database stores only a SHA-256 of it.
-- **Isolation:** every query filters on the signed-in user's id, so you can only read or
-  change your own data. `npm test` covers this.
+- **Personal data stays on the device:** the server has no tables or routes for meals, plans or settings
+  (`npm test` checks that those routes do not exist). It sees an account id (a random UUID), not what you eat.
+- **Backup files:** AES-256-GCM with a PBKDF2-SHA256 key (600,000 rounds, random salt and IV, header authenticated).
+  Imported files are validated entry by entry and size-limited before anything is saved.
 - **Abuse limits:** login attempts are limited per account and per IP; sign-ups per IP.
 - **Browser:** strict Content-Security-Policy, same-origin + JSON-only writes (CSRF), and
   user text is only ever inserted as text, never as HTML.

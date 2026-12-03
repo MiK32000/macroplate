@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { createLookup } from './lookup.js';
 import { authRouter, requireAuth } from './routes/auth.js';
-import { dataRouter } from './routes/data.js';
+import { legacyRouter } from './routes/legacy.js';
+import { lookupRouter } from './routes/lookup.js';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -74,7 +75,9 @@ export function createApp({
   });
   app.use('/api', express.json({ limit: '20kb' }));
   app.use('/api/auth', authRouter(ctx));
-  app.use('/api', requireAuth(ctx), dataRouter(ctx));
+  // The server has no routes for meals, plans, calendar or settings: that data stays on the user's devices.
+  app.use('/api/lookup', requireAuth(ctx), lookupRouter(ctx));
+  app.use('/api/legacy', requireAuth(ctx), legacyRouter(ctx));
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found.' }));
 
   // ---- Static files ----------------------------------------------------

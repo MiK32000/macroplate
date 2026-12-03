@@ -8,11 +8,15 @@ import { nav } from './nav.js';
 import {
   currentItemIndex, initPlateViews, renderItems, renderTotals, resetItems,
 } from './plate-views.js';
+import { applySnapshot, sanitizeSnapshot } from './data/backup.js';
+import { local } from './data/local.js';
+import { openStore } from './data/store.js';
 import { applyRememberedLook, applySettings, renderSettings } from './settings-view.js';
 import { initSheet } from './sheet.js';
+import { initTransfer } from './transfer-view.js';
 import { initVoice } from './voice-view.js';
 import {
-  DEFAULT_SETTINGS, on, plateItems, state,
+  DEFAULT_SETTINGS, emit, on, plateItems, state,
 } from './state.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -56,9 +60,11 @@ function wireAuthForm(form, action) {
     error.textContent = '';
     submit.disabled = true;
     try {
-      const { user } = await action(Object.fromEntries(new FormData(form)));
+      const values = Object.fromEntries(new FormData(form));
+      const { user } = await action(values);
       form.reset();
-      await enterApp(user);
+      // The name typed at sign-up is kept on this device only; the server was never sent it.
+      await enterApp(user, { displayName: values.displayName });
     } catch (err) {
       error.textContent = err.message;
     } finally {
@@ -67,20 +73,53 @@ function wireAuthForm(form, action) {
   });
 }
 wireAuthForm($('#form-login'), (v) => api.login({ email: v.email, password: v.password }));
-wireAuthForm($('#form-register'), (v) =>
-  api.register({ displayName: v.displayName, email: v.email, password: v.password }));
+wireAuthForm($('#form-register'), (v) => api.register({ email: v.email, password: v.password }));
 
 /* ---------------------------------------------------------------- app shell */
 
-async function enterApp(user) {
-  state.user = user;
+/** Reads this device's saved name and settings (nothing here comes from the server). */
+async function loadLocalProfile() {
+  const profile = await local.profile();
+  state.user.displayName = profile.displayName ?? '';
+  $('#user-name').textContent = state.user.displayName;
   try {
-    const { settings } = await api.settings();
-    state.settings = { ...DEFAULT_SETTINGS, ...settings };
+    state.settings = { ...DEFAULT_SETTINGS, ...(await api.settings()).settings };
   } catch {
-    state.settings = { ...DEFAULT_SETTINGS };
+    state.settings = { ...DEFAULT_SETTINGS, servings: {} };
   }
-  $('#user-name').textContent = user.displayName;
+}
+
+/**
+ * One time only: older versions kept meals, settings and the name on the server. If this account
+ * still has any there, copy them to this device, then ask the server to delete its copy.
+ */
+async function moveOlderServerData() {
+  let older;
+  try {
+    older = await api.legacy();
+  } catch {
+    return; // offline, or nothing to move: try again next sign-in
+  }
+  if (!older || older.empty) return;
+  const clean = sanitizeSnapshot({
+    foods: older.foods, meals: older.meals, settings: older.settings,
+    profile: older.displayName ? { displayName: older.displayName } : null,
+  });
+  await applySnapshot(local.store, clean);
+  try {
+    await api.deleteLegacy();
+    toast('Your meals were moved from the server to this device.');
+  } catch { /* the copy here is safe; the server copy is removed next time */ }
+}
+
+async function enterApp(user, { displayName = '' } = {}) {
+  state.user = { accountId: user.accountId, displayName: '' };
+  local.use(await openStore(user.accountId));
+  await moveOlderServerData();
+  if (displayName && !(await local.profile()).displayName) {
+    await local.saveProfile({ displayName: displayName.trim().slice(0, 40) });
+  }
+  await loadLocalProfile();
   $('#auth-view').hidden = true;
   $('#app-view').hidden = false;
   nav.reset();
@@ -102,15 +141,17 @@ async function enterApp(user) {
     }
   }
   await refresh();
-  showTipOnce();
+  showTips();
 }
 
-function leaveApp() {
+async function leaveApp() {
   clearTimeout(refreshTimer);
   state.scene?.dispose();
   state.scene = null;
   state.data = null;
   state.user = null;
+  await local.store?.close();
+  local.use(null);
   $('#plate-canvas').replaceChildren();
   if ($('#sheet').open) $('#sheet').close();
   nav.reset();
@@ -132,6 +173,66 @@ function showTipOnce() {
   } catch { return; }
   toast('Tip: use the arrow keys, or swipe, to move around.');
 }
+
+/** One helpful nudge per sign-in: bring data over (new device), back up (it has been a while), or the arrow-key tip. */
+async function showTips() {
+  const store = local.store;
+  if (!store) return;
+  const WEEK = 7 * 86_400_000;
+  const counts = await store.counts();
+  const empty = counts.foods + counts.meals === 0;
+  if (empty && !(await store.getMeta('newDeviceTipShown'))) {
+    await store.setMeta('newDeviceTipShown', true);
+    toast('New on this device? Settings > Your data > Receive brings your meals over from another one.');
+    return;
+  }
+  const lastBackup = (await store.getMeta('lastBackupAt')) ?? 0;
+  const lastNudge = (await store.getMeta('backupNudgeAt')) ?? 0;
+  if (!empty && Date.now() - lastBackup > 30 * 86_400_000 && Date.now() - lastNudge > WEEK) {
+    await store.setMeta('backupNudgeAt', Date.now());
+    toast('Your meals are only on this device. Back them up in Settings > Your data.');
+    return;
+  }
+  showTipOnce();
+}
+
+/* Replacing or erasing what this device holds. */
+
+on('data-imported', async () => {
+  await loadLocalProfile();
+  applySettings();
+  renderSettings();
+  emit('settings-changed', ['calorieLimit', 'weekStart']);
+  emit('mutated');
+});
+
+on('data-erase', async () => {
+  const accountId = state.user?.accountId;
+  if (!accountId) return;
+  try {
+    await local.store.wipe();
+    local.use(await openStore(accountId));
+    await loadLocalProfile();
+    applySettings();
+    renderSettings();
+    emit('settings-changed', ['calorieLimit', 'weekStart']);
+    emit('mutated');
+    toast('Everything on this device was erased.');
+  } catch {
+    toast('Could not erase the data on this device.', true);
+  }
+});
+
+// A change made in another tab of this browser shows up here too.
+const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('macroplate-data') : null;
+let fromAnotherTab = false;
+on('mutated', () => { if (!fromAnotherTab) channel?.postMessage({ accountId: state.user?.accountId }); });
+channel?.addEventListener('message', (event) => {
+  if (!state.user || event.data?.accountId !== state.user.accountId) return;
+  fromAnotherTab = true;
+  emit('mutated');
+  fromAnotherTab = false;
+});
 
 let refreshTimer = 0;
 async function refresh() {
@@ -271,6 +372,7 @@ nav.init({
 initPlateViews();
 initSheet();
 initVoice();
+initTransfer();
 initCalendar();
 
 /* --------------------------------------------------------------------- boot */

@@ -3,7 +3,9 @@ import { api } from './api.js';
 import { clear, h } from './dom.js';
 import { kcal, toast } from './format.js';
 import { CATEGORY_META, PRESETS, macrosFor, servingFor } from './foods.js';
-import { DEFAULT_SETTINGS, emit, state } from './state.js';
+import { local } from './data/local.js';
+import { DEFAULT_SETTINGS, emit, on, state } from './state.js';
+import { openTransfer } from './transfer-view.js';
 
 const $ = (selector) => document.querySelector(selector);
 
@@ -160,6 +162,73 @@ function servingRows() {
   return list;
 }
 
+let repaintData = null; // refreshes the "Your data" card if it is on screen
+on('backup-made', () => repaintData?.());
+on('data-imported', () => repaintData?.());
+
+/**
+ * "Your data": where it lives (this device only), how much there is, when it was last backed up,
+ * how to move it to another device, and how to erase it from this one.
+ */
+function dataCard() {
+  const stats = h('p', { class: 'data-stats' });
+  const warning = h('p', { class: 'form-error', hidden: true });
+  const persistRow = h('div', { class: 'row-buttons', hidden: true });
+  const persistNote = h('p', { class: 'field-hint' });
+
+  async function paint() {
+    const store = local.store;
+    if (!store) return;
+    const counts = await store.counts();
+    const last = await store.getMeta('lastBackupAt');
+    const foods = `${counts.foods} food ${counts.foods === 1 ? 'entry' : 'entries'}`;
+    const meals = `${counts.meals} planned ${counts.meals === 1 ? 'meal' : 'meals'}`;
+    const when = last ? `Last backup: ${new Date(last).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' })}.` : 'No backup yet.';
+    stats.textContent = `On this device: ${foods}, ${meals}. ${when}`;
+
+    warning.hidden = store.persistent;
+    warning.textContent = store.persistent ? '' : 'This browser is not letting MacroPlate save anything (private browsing?). What you add will disappear when you close this tab.';
+
+    const supported = Boolean(navigator.storage?.persisted);
+    const kept = supported ? await navigator.storage.persisted() : false;
+    persistRow.hidden = !supported || kept;
+    persistNote.textContent = kept ? 'Your browser has agreed to keep this data unless you clear it yourself.' : '';
+  }
+  paint();
+  repaintData = paint;
+
+  const keep = h('button', {
+    type: 'button', class: 'btn btn-ghost', text: 'Ask the browser to keep my data',
+    onclick: async () => {
+      try {
+        const granted = await navigator.storage.persist();
+        toast(granted ? 'Your browser will keep this data.' : 'The browser did not agree. Back up regularly instead.', !granted);
+      } catch { toast('This browser cannot do that. Back up regularly instead.', true); }
+      paint();
+    },
+  });
+  persistRow.append(keep);
+
+  const erase = h('button', {
+    type: 'button', class: 'btn btn-ghost danger', text: 'Erase data on this device',
+    onclick: () => {
+      if (!window.confirm('Erase every meal, plan and setting stored on this device? This cannot be undone, and there is no copy online. Make a backup first if you want to keep them.')) return;
+      emit('data-erase');
+    },
+  });
+
+  return section('Your data',
+    'Your meals, plans, settings and name are stored only on this device. The server keeps just a one-way hash of your email and password, so you can sign in.',
+    stats, warning,
+    h('div', { class: 'row-buttons' },
+      h('button', { type: 'button', class: 'btn btn-secondary', text: 'Send to another device…', onclick: () => openTransfer('send') }),
+      h('button', { type: 'button', class: 'btn btn-secondary', text: 'Receive from another device…', onclick: () => openTransfer('receive') })),
+    h('p', { class: 'field-hint', text: 'To use MacroPlate on a second device, sign in there, then send your data from this one. The file is encrypted, and MacroPlate never uploads it: you move it yourself (AirDrop, USB, e-mail to yourself, a cloud drive).' }),
+    persistRow, persistNote,
+    h('p', { class: 'field-hint', text: 'Back up now and then. If you clear this browser\'s data or uninstall the app, your meals cannot be recovered, because there is no copy online.' }),
+    erase);
+}
+
 export function renderSettings() {
   const s = state.settings;
   const body = clear($('#settings-body'));
@@ -220,7 +289,9 @@ export function renderSettings() {
       h('div', { class: 'setting' }, h('span', { class: 'field-label', text: 'Calendar week starts on' }),
         segmented('Week start', [{ id: 0, label: 'Sunday' }, { id: 1, label: 'Monday' }], s.weekStart, (weekStart) => change({ weekStart })))),
 
-    section('Account', `Signed in as ${state.user?.displayName ?? ''}.`,
+    dataCard(),
+
+    section('Account', state.user?.displayName ? `Signed in as ${state.user.displayName}.` : 'You are signed in.',
       h('div', { class: 'row-buttons' },
         h('button', { type: 'button', class: 'btn btn-ghost', text: 'Sign out', onclick: () => emit('sign-out') }),
         h('button', {

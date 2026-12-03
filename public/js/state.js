@@ -1,14 +1,16 @@
 // State shared by the screens, plus a tiny event bus so screens do not import each other.
+//
+// Events: 'mutated' (meals changed), 'settings-changed' (a setting changed), 'data-imported' and
+// 'data-erased' (the device's data was replaced or erased), 'backup-made', 'open-sheet', 'sign-out'.
 
-export const DEFAULT_SETTINGS = {
-  theme: 'auto', accent: 'green', plate: 'classic', background: 'soft', spin: true, hints: true,
-  calorieLimit: 2000, weekStart: 0, swipe: 'arrows', servings: {},
-};
+import { DEFAULT_SETTINGS } from './data/settings.js';
+
+export { DEFAULT_SETTINGS };
 
 export const state = {
-  user: null,
-  settings: { ...DEFAULT_SETTINGS },
-  data: null,    // latest /api/plate response (what the home plate shows)
+  user: null,    // { accountId, displayName }: the name is read from this device, never from the server
+  settings: { ...DEFAULT_SETTINGS, servings: {} },
+  data: null,    // what the home plate shows (today's foods, or the next planned meal)
   scene: null,   // the 3D plate, or null when WebGL is unavailable
 };
 

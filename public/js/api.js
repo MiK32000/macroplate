@@ -1,3 +1,5 @@
+import { local } from './data/local.js';
+
 export class ApiError extends Error {
   constructor(message, status) {
     super(message);
@@ -25,23 +27,33 @@ async function request(method, url, body) {
   return data;
 }
 
+// What goes to the server: signing in and out, and food/restaurant search. That is all.
+// Everything about a person's meals (logging, plans, calendar, settings) is answered by `local`,
+// which reads and writes only this device's own storage, so none of it is ever sent anywhere.
 export const api = {
   me: () => request('GET', '/api/auth/me'),
   login: (body) => request('POST', '/api/auth/login', body),
   register: (body) => request('POST', '/api/auth/register', body),
   logout: () => request('POST', '/api/auth/logout', {}),
-  plate: (start, end) => request('GET', `/api/plate?start=${start}&end=${end}`),
-  addFood: (body) => request('POST', '/api/foods', body),
-  deleteFood: (id) => request('DELETE', `/api/foods/${id}`),
-  addMeal: (body) => request('POST', '/api/meals', body),
-  addMealSpan: (body) => request('POST', '/api/meals/bulk', body),
-  settings: () => request('GET', '/api/settings'),
-  saveSettings: (body) => request('PUT', '/api/settings', body),
-  calendar: (start, end, tz) =>
-    request('GET', `/api/calendar?start=${start}&end=${end}&tz=${encodeURIComponent(tz)}`),
-  day: (start, end) => request('GET', `/api/day?start=${start}&end=${end}`),
+
+  // One-time move of data an older version kept on the server (see server/routes/legacy.js).
+  legacy: () => request('GET', '/api/legacy'),
+  deleteLegacy: () => request('DELETE', '/api/legacy'),
+
+  // On this device only.
+  plate: (start, end) => local.plate(start, end),
+  addFood: (body) => local.addFood(body),
+  deleteFood: (id) => local.deleteFood(id),
+  addMeal: (body) => local.addMeal(body),
+  addMealSpan: (body) => local.addMealSpan(body),
+  deleteMeal: (id) => local.deleteMeal(id),
+  settings: () => local.settings(),
+  saveSettings: (body) => local.saveSettings(body),
+  calendar: (start, end, tz) => local.calendar(start, end, tz),
+  day: (start, end) => local.day(start, end),
+
+  // Sends only the words you searched for (to USDA, through the server, which holds the API key).
   lookup: (q, brand) =>
     request('GET', `/api/lookup?q=${encodeURIComponent(q)}${brand ? `&brand=${encodeURIComponent(brand)}` : ''}`),
   portions: (fdcId) => request('GET', `/api/lookup/portions/${fdcId}`),
-  deleteMeal: (id) => request('DELETE', `/api/meals/${id}`),
 };

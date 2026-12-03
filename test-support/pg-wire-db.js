@@ -25,6 +25,23 @@ export async function openPgWireDb() {
 
   // channel_binding=require is what Neon's copy-paste string often carries; the driver strips it.
   const db = await openDb({ url: `postgres://postgres:postgres@127.0.0.1:${port}/postgres?channel_binding=require` });
+
+  // This stand-in server closes a connection after it reports an error, so the next query on that
+  // pooled connection fails once with ECONNRESET and then recovers. Real Postgres does not do this,
+  // so only the tests retry; the production driver deliberately does not (a blind retry of a write
+  // could repeat it).
+  for (const method of ['get', 'all', 'run']) {
+    const original = db[method];
+    db[method] = async (...args) => {
+      try {
+        return await original(...args);
+      } catch (err) {
+        if (err.code === 'ECONNRESET') return original(...args);
+        throw err;
+      }
+    };
+  }
+
   db.cleanup = async () => {
     await server.stop();
     await lite.close();

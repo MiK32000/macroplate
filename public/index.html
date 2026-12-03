@@ -53,6 +53,7 @@
         <label class="field">
           <span class="field-label">Your name</span>
           <input class="input" name="displayName" type="text" autocomplete="given-name" maxlength="40" required>
+          <span class="field-hint">Saved only on this device, never on the server.</span>
         </label>
         <label class="field">
           <span class="field-label">Email</span>
@@ -70,7 +71,7 @@
         <button class="btn btn-primary btn-block" type="submit">Create account</button>
       </form>
 
-      <p class="fineprint">Your email and password are stored only as one-way hashes.</p>
+      <p class="fineprint">Online, only a one-way hash of your email and password is kept. Your meals, plans and name stay on your own device.</p>
     </div>
   </main>
 
@@ -259,6 +260,17 @@
         <button id="voice-close" class="icon-btn" type="button" aria-label="Close">×</button>
       </div>
       <div id="voice-body"></div>
+    </div>
+  </dialog>
+
+  <!-- ============================ Move your data to another device ============================ -->
+  <dialog id="transfer" aria-labelledby="transfer-title">
+    <div class="sheet-inner">
+      <div class="sheet-head">
+        <h2 id="transfer-title">Move to another device</h2>
+        <button id="transfer-close" class="icon-btn" type="button" aria-label="Close">×</button>
+      </div>
+      <div id="transfer-body"></div>
     </div>
   </dialog>
 

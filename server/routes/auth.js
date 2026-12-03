@@ -4,7 +4,7 @@ import {
   createRateLimiter, hashEmail, hashPassword, newSessionToken, sha256, verifyPassword,
 } from '../security.js';
 import { isUniqueViolation } from '../db.js';
-import { HttpError, isObject, text } from '../validate.js';
+import { HttpError, isObject } from '../validate.js';
 
 const COOKIE = 'sid';
 const SESSION_MS = 14 * 24 * 60 * 60 * 1000;
@@ -55,20 +55,20 @@ export function authRouter(ctx) {
     res.cookie(COOKIE, token, { ...cookieOptions(req), maxAge: SESSION_MS });
   }
 
-  function parseCredentials(body, { requireName }) {
+  /** Only the e-mail and password are read; anything else in the request (such as a name) is ignored, never stored. */
+  function parseCredentials(body, { signingUp }) {
     if (!isObject(body)) throw new HttpError(400, 'Invalid request.');
     const email = typeof body.email === 'string' ? body.email.trim() : '';
     if (!email || email.length > 254 || !EMAIL_RE.test(email)) throw new HttpError(400, 'Enter a valid email address.');
     const password = body.password;
     if (typeof password !== 'string') throw new HttpError(400, 'Enter your password.');
-    if (requireName) {
+    if (signingUp) {
       // bcrypt only reads the first 72 bytes, so refuse anything longer instead of silently truncating.
       const bytes = Buffer.byteLength(password, 'utf8');
       if (bytes < 8) throw new HttpError(400, 'Password must be at least 8 characters.');
       if (bytes > 72) throw new HttpError(400, 'Password must be 72 bytes or fewer.');
     }
-    const displayName = requireName ? text(body.displayName, 'Name', { max: 40 }) : null;
-    return { email, password, displayName };
+    return { email, password };
   }
 
   router.post('/register', async (req, res) => {
@@ -77,18 +77,20 @@ export function authRouter(ctx) {
       res.set('Retry-After', String(wait));
       throw new HttpError(429, 'Too many sign-ups from this network. Try again later.');
     }
-    const { email, password, displayName } = parseCredentials(req.body, { requireName: true });
+    const { email, password } = parseCredentials(req.body, { signingUp: true });
     const emailHash = hashEmail(email, pepper);
 
     if (await db.get('SELECT 1 FROM users WHERE email_hash = ?', [emailHash])) {
       throw new HttpError(409, 'An account with that email already exists.');
     }
     const passwordHash = await hashPassword(password, bcryptRounds);
+    // A random id (not derived from the e-mail) that devices use to label this account's local data.
+    const accountId = crypto.randomUUID();
     let userId;
     try {
       const row = await db.get(
-        'INSERT INTO users (email_hash, password_hash, display_name, created_at) VALUES (?, ?, ?, ?) RETURNING id',
-        [emailHash, passwordHash, displayName, Date.now()],
+        "INSERT INTO users (email_hash, password_hash, display_name, public_id, created_at) VALUES (?, ?, '', ?, ?) RETURNING id",
+        [emailHash, passwordHash, accountId, Date.now()],
       );
       userId = row.id;
     } catch (err) {
@@ -96,11 +98,11 @@ export function authRouter(ctx) {
       throw err;
     }
     await startSession(req, res, userId);
-    res.status(201).json({ user: { displayName } });
+    res.status(201).json({ user: { accountId } });
   });
 
   router.post('/login', async (req, res) => {
-    const { email, password } = parseCredentials(req.body, { requireName: false });
+    const { email, password } = parseCredentials(req.body, { signingUp: false });
     const emailHash = hashEmail(email, pepper);
 
     const wait = loginByIp.check(req.ip) || loginByAccount.check(emailHash);
@@ -109,13 +111,13 @@ export function authRouter(ctx) {
       throw new HttpError(429, `Too many attempts. Try again in ${Math.ceil(wait / 60)} minute(s).`);
     }
 
-    const user = await db.get('SELECT id, password_hash, display_name FROM users WHERE email_hash = ?', [emailHash]);
+    const user = await db.get('SELECT id, password_hash, public_id FROM users WHERE email_hash = ?', [emailHash]);
     const matches = await verifyPassword(password, user ? user.password_hash : await getDummyHash());
     if (!user || !matches) throw new HttpError(401, 'Incorrect email or password.');
 
     loginByAccount.clear(emailHash);
     await startSession(req, res, user.id);
-    res.json({ user: { displayName: user.display_name } });
+    res.json({ user: { accountId: user.public_id } });
   });
 
   router.post('/logout', async (req, res) => {
@@ -126,7 +128,7 @@ export function authRouter(ctx) {
   });
 
   router.get('/me', requireAuth(ctx), (req, res) => {
-    res.json({ user: { displayName: req.user.displayName } });
+    res.json({ user: { accountId: req.user.accountId } });
   });
 
   return router;
@@ -139,7 +141,7 @@ export function requireAuth(ctx) {
     const token = readCookie(req, COOKIE);
     const row = token
       ? await db.get(`
-          SELECT u.id, u.display_name
+          SELECT u.id, u.public_id
           FROM sessions s JOIN users u ON u.id = s.user_id
           WHERE s.token_hash = ? AND s.expires_at > ?`, [sha256(token), Date.now()])
       : null;
@@ -147,7 +149,7 @@ export function requireAuth(ctx) {
       if (token) res.clearCookie(COOKIE, { httpOnly: true, sameSite: 'lax', secure: ctx.cookieSecure || req.secure, path: '/' });
       return res.status(401).json({ error: 'Please sign in.' });
     }
-    req.user = { id: row.id, displayName: row.display_name };
+    req.user = { id: row.id, accountId: row.public_id };
     next();
   };
 }

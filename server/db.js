@@ -1,12 +1,20 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 /**
- * The app talks to one tiny async interface, whichever database is underneath:
+ * What the online database holds - and, just as important, what it does not:
  *
- *   - DATABASE_URL set  -> hosted Postgres (e.g. Neon), used in production
- *   - otherwise         -> a local SQLite file, used on your own machine and in quick tests
+ *   users     a one-way HMAC of the e-mail, a bcrypt hash of the password, and a random account id
+ *   sessions  sign-in sessions (only a hash of each session token)
+ *
+ * Meals, food logs, plans, settings and even the display name live ONLY on the user's own devices
+ * (see public/js/data/). Nothing here can be turned back into an e-mail address or a password.
+ *
+ * The app talks to one tiny async interface, whichever database is underneath:
+ *   DATABASE_URL set -> hosted Postgres (e.g. Neon), used in production
+ *   otherwise        -> a local SQLite file, used on your own machine and in quick tests
  *
  *   db.get(sql, params)  -> first row or undefined
  *   db.all(sql, params)  -> array of rows
@@ -15,10 +23,6 @@ import { DatabaseSync } from 'node:sqlite';
  *
  * SQL is written once with "?" placeholders and plain syntax both databases accept
  * (INSERT ... RETURNING id, ON CONFLICT ... DO UPDATE). Only the table definitions differ.
- *
- * Privacy note: `users` never stores the plain email address or the plain password - only an
- * HMAC of the email (for lookup) and a bcrypt hash of the password. Every other table is keyed
- * by user_id and is always queried with the id of the signed-in user.
  */
 
 /* ----------------------------------------------------------------- interface */
@@ -50,13 +54,13 @@ export function schema(dialect) {
   const pg = dialect === 'pg';
   const ID = pg ? 'INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
   const TIME = pg ? 'DOUBLE PRECISION' : 'INTEGER'; // milliseconds since 1970, exact in both
-  const NUM = pg ? 'DOUBLE PRECISION' : 'REAL';
   return `
     CREATE TABLE IF NOT EXISTS users (
       id            ${ID},
       email_hash    TEXT NOT NULL UNIQUE,
       password_hash TEXT NOT NULL,
-      display_name  TEXT NOT NULL,
+      display_name  TEXT NOT NULL DEFAULT '',
+      public_id     TEXT,
       created_at    ${TIME} NOT NULL
     );
 
@@ -67,43 +71,31 @@ export function schema(dialect) {
       expires_at ${TIME} NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
-
-    CREATE TABLE IF NOT EXISTS food_logs (
-      id         ${ID},
-      user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      name       TEXT NOT NULL,
-      category   TEXT NOT NULL,
-      color      TEXT,
-      variant    TEXT,
-      grams      ${NUM} NOT NULL,
-      calories   ${NUM} NOT NULL,
-      protein    ${NUM} NOT NULL,
-      carbs      ${NUM} NOT NULL,
-      fat        ${NUM} NOT NULL,
-      eaten_at   ${TIME} NOT NULL,
-      created_at ${TIME} NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_food_user_time ON food_logs(user_id, eaten_at);
-
-    CREATE TABLE IF NOT EXISTS planned_meals (
-      id           ${ID},
-      user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      name         TEXT NOT NULL,
-      scheduled_at ${TIME} NOT NULL,
-      items        TEXT NOT NULL,
-      created_at   ${TIME} NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_meals_user_time ON planned_meals(user_id, scheduled_at);
-
-    CREATE TABLE IF NOT EXISTS user_settings (
-      user_id    INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-      data       TEXT NOT NULL,
-      updated_at ${TIME} NOT NULL
-    );
   `;
 }
 
-export const initSchema = (db) => db.exec(schema(db.dialect));
+/**
+ * Brings databases created by older versions up to date. Older versions also kept food logs, plans
+ * and settings here; those tables are left alone (so nothing is lost) until the owner signs in on a
+ * device, which copies their data to that device and then deletes it from here (routes/legacy.js).
+ */
+async function upgrade(db) {
+  if (db.dialect === 'pg') {
+    await db.exec('ALTER TABLE users ADD COLUMN IF NOT EXISTS public_id TEXT');
+  } else {
+    const columns = await db.all('PRAGMA table_info(users)');
+    if (!columns.some((c) => c.name === 'public_id')) await db.exec('ALTER TABLE users ADD COLUMN public_id TEXT');
+  }
+  await db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_public_id ON users(public_id)');
+  for (const { id } of await db.all('SELECT id FROM users WHERE public_id IS NULL')) {
+    await db.run('UPDATE users SET public_id = ? WHERE id = ?', [crypto.randomUUID(), id]);
+  }
+}
+
+export async function initSchema(db) {
+  await db.exec(schema(db.dialect));
+  await upgrade(db);
+}
 
 /* ------------------------------------------------------------------- drivers */
 
@@ -111,7 +103,7 @@ function sqliteDriver(file) {
   if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
   const raw = new DatabaseSync(file);
   raw.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
-  const returnsRows = (sql) => /^\s*(select|with)\b/i.test(sql) || /\breturning\b/i.test(sql);
+  const returnsRows = (sql) => /^\s*(select|with|pragma)\b/i.test(sql) || /\breturning\b/i.test(sql);
   return {
     dialect: 'sqlite',
     query: async (sql, params) => {
