@@ -10,6 +10,7 @@ import {
 } from './plate-views.js';
 import { applyRememberedLook, applySettings, renderSettings } from './settings-view.js';
 import { initSheet } from './sheet.js';
+import { initVoice } from './voice-view.js';
 import {
   DEFAULT_SETTINGS, on, plateItems, state,
 } from './state.js';
@@ -269,6 +270,7 @@ nav.init({
 
 initPlateViews();
 initSheet();
+initVoice();
 initCalendar();
 
 /* --------------------------------------------------------------------- boot */

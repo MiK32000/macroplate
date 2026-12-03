@@ -40,5 +40,8 @@ export const api = {
   calendar: (start, end, tz) =>
     request('GET', `/api/calendar?start=${start}&end=${end}&tz=${encodeURIComponent(tz)}`),
   day: (start, end) => request('GET', `/api/day?start=${start}&end=${end}`),
+  lookup: (q, brand) =>
+    request('GET', `/api/lookup?q=${encodeURIComponent(q)}${brand ? `&brand=${encodeURIComponent(brand)}` : ''}`),
+  portions: (fdcId) => request('GET', `/api/lookup/portions/${fdcId}`),
   deleteMeal: (id) => request('DELETE', `/api/meals/${id}`),
 };

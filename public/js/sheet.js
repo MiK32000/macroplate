@@ -3,8 +3,9 @@ import { clear, h } from './dom.js';
 import {
   addDays, colorOf, kcal, plural, sameDay, startOfDay, toLocalInput, toast, whenLabel,
 } from './format.js';
-import { CATEGORIES, CATEGORY_META, PRESETS, macrosFor, servingFor } from './foods.js';
-import { emit, on as onEvent, state } from './state.js';
+import { createPicker } from './picker.js';
+import { emit, on as onEvent } from './state.js';
+import { field } from './ui.js';
 
 // The bottom sheet for logging food you ate ("I ate this") and planning meals ("Plan a meal").
 // A planned meal can repeat over a span of days.
@@ -13,120 +14,6 @@ const $ = (selector) => document.querySelector(selector);
 const sheet = $('#sheet');
 const DAY_NAMES = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const DAY_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-
-function chip(label, color, pressed, onClick) {
-  return h('button', { type: 'button', class: 'chip', 'aria-pressed': String(pressed), onclick: onClick },
-    color && h('span', { class: 'dot', style: { '--dot': color } }), label);
-}
-
-function field(label, input, hint) {
-  return h('label', { class: 'field' }, h('span', { class: 'field-label', text: label }), input,
-    hint && h('span', { class: 'field-hint', text: hint }));
-}
-
-const numberInput = (value, extra = {}) =>
-  h('input', { class: 'input', type: 'number', inputmode: 'decimal', min: '0', step: 'any', value, ...extra });
-
-/** Food chooser shared by both tabs. Amounts start at the user's default serving sizes. */
-function createPicker() {
-  let selected = null; // { kind: 'preset', preset } | { kind: 'custom' }
-  let read = null;     // returns the current food entry from the detail inputs
-
-  const search = h('input', {
-    class: 'input', type: 'search', placeholder: 'Search foods…', autocomplete: 'off', 'aria-label': 'Search foods',
-  });
-  const chips = h('div', { class: 'chips', role: 'group', 'aria-label': 'Foods' });
-  const detail = h('div', { class: 'detail' });
-  const root = h('div', { class: 'picker' }, search, chips, detail);
-
-  function renderChips() {
-    const q = search.value.trim().toLowerCase();
-    clear(chips);
-    for (const preset of PRESETS) {
-      if (q && !preset.name.toLowerCase().includes(q)) continue;
-      chips.append(chip(preset.name, preset.color ?? CATEGORY_META[preset.category].color,
-        selected?.preset === preset, () => choose({ kind: 'preset', preset })));
-    }
-    chips.append(chip('Custom food…', null, selected?.kind === 'custom', () => choose({ kind: 'custom' })));
-  }
-
-  function renderDetail() {
-    clear(detail);
-    read = null;
-    if (!selected) {
-      detail.append(h('p', { class: 'hint', text: 'Pick a food above, or add your own.' }));
-      return;
-    }
-    if (selected.kind === 'preset') {
-      const p = selected.preset;
-      const own = servingFor(p, state.settings);
-      const grams = numberInput(own, { min: '1', max: '5000', 'aria-label': `Grams of ${p.name}` });
-      const summary = h('p', { class: 'macro-summary' });
-      const update = () => {
-        const m = macrosFor(p.per100, grams.value);
-        summary.textContent = `${m.calories} kcal · P ${m.protein} g · C ${m.carbs} g · F ${m.fat} g`;
-      };
-      grams.addEventListener('input', update);
-      update();
-      detail.append(
-        field(`${p.name}: amount (g)`, grams, own !== p.serving ? `Your default serving (usual: ${p.serving} g).` : undefined),
-        summary);
-      read = () => ({
-        name: p.name, category: p.category, color: p.color ?? null, variant: p.variant ?? null,
-        grams: Number(grams.value), ...macrosFor(p.per100, grams.value),
-      });
-    } else {
-      const name = h('input', { class: 'input', type: 'text', maxlength: '80', placeholder: 'e.g. Grandma’s lasagna' });
-      const category = h('select', { class: 'input' },
-        CATEGORIES.map((c) => h('option', { value: c, text: CATEGORY_META[c].label })));
-      category.value = 'other';
-      const grams = numberInput('', { min: '1', max: '5000', placeholder: '150' });
-      const calories = numberInput('', { placeholder: '0' });
-      const protein = numberInput('', { placeholder: '0' });
-      const carbs = numberInput('', { placeholder: '0' });
-      const fat = numberInput('', { placeholder: '0' });
-      detail.append(
-        field('Name', name),
-        h('div', { class: 'grid-2' }, field('Looks like', category), field('Amount (g)', grams)),
-        h('p', { class: 'hint', text: 'Totals for the amount you ate:' }),
-        h('div', { class: 'grid-4' }, field('Calories', calories), field('Protein g', protein), field('Carbs g', carbs), field('Fat g', fat)),
-      );
-      read = () => ({
-        name: name.value.trim(), category: category.value, color: null, variant: null,
-        grams: Number(grams.value), calories: Number(calories.value || 0),
-        protein: Number(protein.value || 0), carbs: Number(carbs.value || 0), fat: Number(fat.value || 0),
-      });
-    }
-  }
-
-  function choose(next) {
-    selected = next;
-    renderChips();
-    renderDetail();
-  }
-
-  search.addEventListener('input', renderChips);
-  renderChips();
-  renderDetail();
-
-  return {
-    el: root,
-    /** The chosen food with its amount, or throws an Error with a message for the user. */
-    get() {
-      if (!selected) throw new Error('Pick a food first.');
-      const food = read();
-      if (!food.name) throw new Error('Give your food a name.');
-      if (!(food.grams >= 1)) throw new Error('Enter how many grams.');
-      return food;
-    },
-    reset() {
-      selected = null;
-      search.value = '';
-      renderChips();
-      renderDetail();
-    },
-  };
-}
 
 /* --------------------------------------------------------------- log a food */
 
@@ -181,13 +68,14 @@ function defaultPlanTime(date) {
 }
 
 /** The repeat-over-a-span controls. `times()` returns the meal times in ms, or null if repeat is off. */
-function createRepeat(whenInput, startOn) {
+export function createRepeat(whenInput, startOn, preset = {}) {
   const on = h('input', { type: 'checkbox', class: 'switch', checked: startOn });
   const until = h('input', { class: 'input', type: 'date' });
-  const days = new Set([0, 1, 2, 3, 4, 5, 6]);
+  // `preset` can start it on certain days ({ days: [1,2,3,4,5] }) for a number of days ({ spanDays: 10 }).
+  const days = new Set(preset.days?.length ? preset.days : [0, 1, 2, 3, 4, 5, 6]);
   const summary = h('p', { class: 'hint' });
   const dayButtons = DAY_NAMES.map((label, i) => {
-    const button = h('button', { type: 'button', class: 'day-chip', text: label, 'aria-label': DAY_LONG[i], 'aria-pressed': 'true' });
+    const button = h('button', { type: 'button', class: 'day-chip', text: label, 'aria-label': DAY_LONG[i], 'aria-pressed': String(days.has(i)) });
     button.addEventListener('click', () => {
       if (days.has(i) && days.size === 1) return; // keep at least one day
       if (days.has(i)) days.delete(i); else days.add(i);
@@ -231,10 +119,10 @@ function createRepeat(whenInput, startOn) {
     }
   }
   const sync = () => {
-    // Default the end date to a week after the start whenever it is empty or before the start.
+    // Default the end date (a week after the start unless told otherwise) whenever it is empty or before the start.
     const first = new Date(whenInput.value);
     if (!Number.isNaN(first.getTime()) && (!until.value || new Date(`${until.value}T00:00`) < startOfDay(first))) {
-      until.value = toLocalInput(addDays(first, 6)).slice(0, 10);
+      until.value = toLocalInput(addDays(first, (preset.spanDays ?? 7) - 1)).slice(0, 10);
     }
     update();
   };

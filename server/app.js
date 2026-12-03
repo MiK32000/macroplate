@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
+import { createLookup } from './lookup.js';
 import { authRouter, requireAuth } from './routes/auth.js';
 import { dataRouter } from './routes/data.js';
 
@@ -32,8 +33,11 @@ function buildCsp() {
   ].join('; ');
 }
 
-export function createApp({ db, pepper, bcryptRounds = 12, cookieSecure = false, limits = {} }) {
-  const ctx = { db, pepper, bcryptRounds, cookieSecure, limits };
+export function createApp({
+  db, pepper, bcryptRounds = 12, cookieSecure = false, limits = {},
+  lookup = createLookup({ apiKey: process.env.FDC_API_KEY || 'DEMO_KEY' }),
+}) {
+  const ctx = { db, pepper, bcryptRounds, cookieSecure, limits, lookup };
   const app = express();
   app.disable('x-powered-by');
   if (process.env.TRUST_PROXY) app.set('trust proxy', process.env.TRUST_PROXY === 'true' ? 1 : process.env.TRUST_PROXY);
@@ -45,7 +49,8 @@ export function createApp({ db, pepper, bcryptRounds = 12, cookieSecure = false,
       'X-Content-Type-Options': 'nosniff',
       'X-Frame-Options': 'DENY',
       'Referrer-Policy': 'no-referrer',
-      'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+      // The microphone is allowed for this site only (voice input); camera and location stay off.
+      'Permissions-Policy': 'camera=(), microphone=(self), geolocation=()',
     });
     next();
   });
@@ -82,8 +87,9 @@ export function createApp({ db, pepper, bcryptRounds = 12, cookieSecure = false,
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
     const status = err.status || err.statusCode || 500;
-    if (status >= 500) console.error(err);
-    const message = err.expose && status < 500 ? err.message : status < 500 ? 'Bad request.' : 'Something went wrong.';
+    // Errors we raised on purpose (HttpError) carry a message that is safe to show, whatever the status.
+    if (status >= 500 && !err.expose) console.error(err);
+    const message = err.expose ? err.message : status < 500 ? 'Bad request.' : 'Something went wrong.';
     res.status(status).json({ error: message });
   });
 

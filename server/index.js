@@ -31,6 +31,9 @@ if (databaseUrl) {
     console.warn('WARNING: no DATABASE_URL, so data is kept on this server\'s temporary disk and will be lost on restart or redeploy.');
   }
 }
+if (!process.env.FDC_API_KEY) {
+  console.warn('Food lookup is using the shared USDA DEMO_KEY (a few requests per hour). Get a free key at https://fdc.nal.usda.gov/api-key-signup and set FDC_API_KEY.');
+}
 const pepper = loadPepper(secretsDir);
 const app = createApp({ db, pepper, cookieSecure: process.env.COOKIE_SECURE === '1' });
 

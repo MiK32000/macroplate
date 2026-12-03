@@ -27,6 +27,30 @@ Everything is one page. Home is in the middle and the other screens sit around i
 - Calendar: up/down arrows move to the previous/next month, week or year; `T` jumps to today. Zoom with + and −, ctrl + scroll, a trackpad pinch, or a two-finger pinch on a phone. Double-click a day to zoom to its week.
 - The browser's Back button returns home from any screen.
 
+## Voice entry and restaurant lookup
+
+**Voice (the microphone button on the home screen).** Say or type a sentence, then check it on a
+review screen before anything is saved:
+
+- *"I had two eggs and toast for breakfast"* logs what you ate (at breakfast time if that has passed, otherwise now).
+- *"Plan chicken and rice for dinner tomorrow at 6:30 pm"* plans a meal.
+- *"Lunch every weekday: a turkey sandwich"* or *"breakfast every day for 10 days, oatmeal"* plans a repeating span.
+- It understands amounts (*200 grams of chicken*, *a cup of rice*, *two slices of pizza*, *half an avocado*), days (*tomorrow*, *on Friday*, *yesterday*), clock times (*at 7*, *at noon*), and restaurants (*a Big Mac from McDonald's*).
+- Everything can be changed on the review screen: the amounts, the match ("Change"), the time, eaten vs. planned, and the repeat days.
+
+Speech is turned into text by the browser's own speech service (Chrome, Edge and Safari have one; Firefox does not, and neither
+do some installed home-screen apps). MacroPlate receives only the text; **no audio is recorded or stored**. Where speech is
+unavailable you can type, or use your phone keyboard's microphone key.
+
+**Restaurants (Add > Restaurants).** Search menu items and add them to what you ate or to a planned meal, choosing the serving size.
+Data comes from [USDA FoodData Central](https://fdc.nal.usda.gov/) (free, public domain), through the server so the key stays private.
+Its restaurant entries cover long-established chains (for example McDonald's, Subway, Taco Bell) and are older (around 2018),
+so values can differ from today's menus. Newer chains such as Chick-fil-A, Chipotle and Starbucks are only in USDA as packaged
+products, not menu items. For exact numbers use the restaurant's own nutrition page and enter them with "Custom food".
+
+Set a free key from <https://fdc.nal.usda.gov/api-key-signup> as `FDC_API_KEY` (in Render's Environment tab, or your shell for local use).
+Without one the shared `DEMO_KEY` is used, which is limited to a handful of requests per hour for everyone and is usually exhausted.
+
 ## Run it
 
 Needs Node 22.13+ (built-in SQLite). Dependencies: Express, bcryptjs, Three.js.
@@ -88,6 +112,9 @@ Any host that runs Node 22.13+ works: run `npm ci` then `npm start`, set `HOST=0
 | Settings screen | `public/js/settings-view.js`, `public/js/appearance.js` |
 | Calendar screen (month / week / year, rings) | `public/js/calendar-view.js`, `public/js/ring.js` |
 | Add food / plan meal sheet (default servings, repeat over days) | `public/js/sheet.js` |
+| Food chooser: everyday foods and restaurant menu search | `public/js/picker.js`, `public/js/chains.js` |
+| Voice: phrase parser (pure, tested), browser speech wrapper, dialog and review screen | `public/js/voice-parse.js`, `public/js/speech.js`, `public/js/voice-view.js` |
+| Food/restaurant lookup (USDA client, cache, rate limit) | `server/lookup.js`, `server/routes/lookup.js` |
 | 3D scene: plate, camera moves, focus on one food | `public/js/plate.js` |
 | Procedural 3D food models | `public/js/food-models.js` |
 | Food catalogue (nutrition per 100 g, which 3D model each food uses) | `public/js/foods.js` |

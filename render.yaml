@@ -21,6 +21,8 @@ services:
         generateValue: true    # secret for hashing e-mails; generated once and kept across deploys
       - key: DATABASE_URL
         sync: false            # paste your Neon connection string in Render's dashboard (never commit it)
+      - key: FDC_API_KEY
+        sync: false            # free USDA key for food and restaurant lookup (https://fdc.nal.usda.gov/api-key-signup)
 
     # Data (accounts, meals) lives in the hosted Postgres database named by DATABASE_URL, so it
     # survives restarts and redeploys. Without DATABASE_URL the app falls back to a SQLite file on

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   HttpError, isObject, parseFood, sumMacros, text, timestamp,
 } from '../validate.js';
+import { lookupRouter } from './lookup.js';
 import { settingsRouter } from './settings.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -56,9 +57,10 @@ function idParam(req) {
  * Every statement below filters on `user_id = req.user.id` (set by requireAuth),
  * so a signed-in user can only ever read or change their own rows.
  */
-export function dataRouter({ db }) {
+export function dataRouter({ db, lookup }) {
   const router = Router();
   router.use('/settings', settingsRouter({ db }));
+  router.use('/lookup', lookupRouter({ lookup }));
 
   // Per-day totals for the calendar: { "2026-12-01": { calories, protein, carbs, fat, count, planned, plannedCalories } }
   router.get('/calendar', async (req, res) => {
