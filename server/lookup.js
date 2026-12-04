@@ -1,5 +1,6 @@
 import { chainByName, findChain } from '../public/js/chains.js';
 import { guessModel } from '../public/js/food-category.js';
+import { microsFromFdc } from '../public/js/nutrients.js';
 import { HttpError } from './validate.js';
 
 // Food and restaurant lookup, backed by USDA FoodData Central (free, public domain).
@@ -75,13 +76,14 @@ export function normalizeSearch(json) {
     const { brand, name } = brandAndName(food);
     if (!name) continue;
     const model = guessModel(name);
+    const micros = microsFromFdc(nutrients); // vitamins and minerals the entry lists; the rest stay unknown
     out.push({
       id: `fdc:${food.fdcId}`,
       fdcId: food.fdcId,
       name,
       brand,
       type: food.dataType,
-      per100: { calories: round1(calories), protein: round1(protein), carbs: round1(carbs), fat: round1(fat) },
+      per100: { calories: round1(calories), protein: round1(protein), carbs: round1(carbs), fat: round1(fat), ...(micros ? { micros } : {}) },
       serving: servingOf(food),
       category: model.category,
       color: model.color,

@@ -3,3 +3,6 @@ node_modules/
 .env
 *.log
 .claude/
+
+# encrypted backups downloaded from the app hold personal meal data: never commit them
+macroplate-backup-*.json

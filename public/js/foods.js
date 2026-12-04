@@ -1,3 +1,6 @@
+import { microsFromList, scaleMicros } from './nutrients.js';
+import { PRESET_MICROS } from './preset-micros.js';
+
 // Food catalogue shared by the log form and the 3D plate.
 //
 // `category` decides which 3D model is drawn. `ref` is a typical portion in grams:
@@ -31,8 +34,9 @@ export const CATEGORY_META = {
 
 export const CATEGORIES = Object.keys(CATEGORY_META);
 
-// Nutrition per 100 g (approximate, cooked/ready-to-eat values).
-export const PRESETS = [
+// Nutrition per 100 g (approximate, cooked/ready-to-eat values). Vitamins and minerals are added
+// below from preset-micros.js.
+const BASE_PRESETS = [
   { id: 'chicken',  name: 'Chicken breast', category: 'meat',   color: '#e0b27a', serving: 150, per100: { calories: 165, protein: 31,  carbs: 0,   fat: 3.6 } },
   { id: 'steak',    name: 'Beef steak',     category: 'meat',   color: '#8a4b32', serving: 170, per100: { calories: 250, protein: 26,  carbs: 0,   fat: 15 } },
   { id: 'salmon',   name: 'Salmon',         category: 'fish',   color: '#f08a6c', serving: 150, per100: { calories: 206, protein: 22,  carbs: 0,   fat: 12 } },
@@ -78,6 +82,11 @@ export const PRESETS = [
   { id: 'strawberries', name: 'Strawberries', category: 'fruit', color: '#d63a3a', variant: 'berries', serving: 152, per100: { calories: 32, protein: 0.7, carbs: 7.7, fat: 0.3 } },
   { id: 'grapes',   name: 'Grapes',         category: 'fruit',  color: '#6b3fa0', variant: 'berries', serving: 151, per100: { calories: 69, protein: 0.7, carbs: 18.1, fat: 0.2 } },
 ];
+
+export const PRESETS = BASE_PRESETS.map((p) => {
+  const micros = microsFromList(PRESET_MICROS[p.id]);
+  return micros ? { ...p, per100: { ...p.per100, micros } } : p;
+});
 
 // Other ways people say each food, for matching speech ("two eggs", "some toast", "a coke").
 export const ALIASES = {
@@ -149,13 +158,19 @@ export function servingFor(preset, settings) {
 
 const round1 = (n) => Math.round(n * 10) / 10;
 
-/** Macros for `grams` of a food that has per-100 g values. */
+/**
+ * Macros for `grams` of a food that has per-100 g values, plus its vitamins and minerals
+ * (`micros`) when the food has them.
+ */
 export function macrosFor(per100, grams) {
   const k = (Number(grams) || 0) / 100;
-  return {
+  const out = {
     calories: Math.round(per100.calories * k),
     protein: round1(per100.protein * k),
     carbs: round1(per100.carbs * k),
     fat: round1(per100.fat * k),
   };
+  const micros = scaleMicros(per100.micros, grams);
+  if (micros) out.micros = micros;
+  return out;
 }

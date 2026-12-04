@@ -4,12 +4,14 @@ import {
   colorOf, energySplit, kcal, num, plural, timeLabel, toast, whenLabel,
 } from './format.js';
 import { nav } from './nav.js';
+import { NUTRIENTS, formatAmount, percentDV, sumMicros } from './nutrients.js';
 import { ring } from './ring.js';
 import { emit, plateItems, state } from './state.js';
 
 // Two screens that explain what is on the plate:
 //   items  (up arrow)   - one food at a time, left/right arrows step through them
-//   totals (down arrow) - the macros of the whole plate against the daily calorie limit
+//   totals (down arrow) - the macros of the whole plate against the daily calorie limit,
+//                         with the foods or the vitamins and minerals underneath
 
 const $ = (selector) => document.querySelector(selector);
 const MACROS = [
@@ -19,6 +21,8 @@ const MACROS = [
 ];
 
 let index = 0;
+let microOpen = false;    // items screen: is the "Vitamins & minerals" section open?
+let totalsTab = 'foods';  // totals screen: 'foods' | 'micros'
 
 const meter = (fraction, cls) =>
   h('span', { class: 'meter' }, h('span', { class: `meter-fill ${cls}`, style: { '--w': `${Math.round(fraction * 100)}%` } }));
@@ -34,6 +38,41 @@ function macroRow(label, grams, fraction, cls) {
 function ringWithLabel(args, big, small) {
   return h('div', { class: 'ring-wrap' }, ring(args),
     h('div', { class: 'ring-center' }, h('strong', { text: big }), h('span', { text: small })));
+}
+
+/* ------------------------------------------------------ vitamins and minerals */
+
+function microRow(nutrient, amount, partial) {
+  const pct = percentDV(nutrient.key, amount);
+  const over = nutrient.limit && pct > 100;
+  return h('div', { class: 'micro-row' },
+    h('span', { class: 'micro-name', text: nutrient.label }),
+    h('span', { class: 'micro-amount', text: formatAmount(nutrient.key, amount) + (partial ? ' *' : '') }),
+    h('span', { class: 'meter' }, h('span', { class: `meter-fill ${over ? 'over' : 'v'}`, style: { '--w': `${Math.min(pct, 100)}%` } })),
+    h('span', { class: `macro-pct${over ? ' over' : ''}`, text: `${pct}%` }));
+}
+
+/**
+ * Vitamins and minerals for a list of foods (one food on the items screen, the whole plate on
+ * the totals screen). Only nutrients that at least one food lists are shown; a nutrient that
+ * some of the foods leave out gets a * because its real total may be higher.
+ */
+function microRows(foods) {
+  const { count, totals, known } = sumMicros(foods);
+  const shown = NUTRIENTS.filter((n) => known[n.key]);
+  if (!shown.length) {
+    return h('p', { class: 'hint', text: count > 1
+      ? 'None of these foods list vitamins or minerals. Foods from the built-in list and the Restaurants search usually do.'
+      : 'This food does not list vitamins or minerals. Foods from the built-in list and the Restaurants search usually do.' });
+  }
+  const partial = (n) => known[n.key] < count;
+  const group = (title, group) => {
+    const members = shown.filter((n) => n.group === group);
+    return members.length ? [h('h4', { class: 'micro-group', text: title }), ...members.map((n) => microRow(n, totals[n.key], partial(n)))] : [];
+  };
+  return h('div', { class: 'micro-rows' },
+    group('Vitamins', 'vitamin'), group('Minerals', 'mineral'),
+    h('p', { class: 'fineprint-left', text: `Percent of the FDA Daily Value (adult, 2,000 calories; sodium is a limit).${shown.some(partial) ? ' * Not listed for every food, so the real amount may be higher.' : ''}` }));
 }
 
 /* -------------------------------------------------------------------- items */
@@ -79,7 +118,10 @@ export function renderItems({ animate = null } = {}) {
       ringWithLabel({ value: item.calories, limit: plateCalories, size: 96, stroke: 9, label: `${Math.round(share * 100)}% of the plate's calories` },
         num(item.calories), 'kcal'),
       h('div', { class: 'macro-rows' }, MACROS.map((m) => macroRow(m.label, item[m.key], split[m.key], m.cls)))),
-    h('p', { class: 'share', text: `${Math.round(share * 100)}% of this ${planned ? 'meal' : 'plate'}'s calories` }));
+    h('p', { class: 'share', text: `${Math.round(share * 100)}% of this ${planned ? 'meal' : 'plate'}'s calories` }),
+    h('details', { class: 'micro-box', open: microOpen, ontoggle: (e) => { microOpen = e.currentTarget.open; } },
+      h('summary', { text: `Vitamins & minerals${Object.keys(item.micros ?? {}).length ? ` · ${Object.keys(item.micros).length} listed` : ''}` }),
+      microRows([item])));
 
   if (many) {
     items.forEach((it, i) => {
@@ -153,8 +195,12 @@ export function renderTotals() {
     ? h('p', { class: 'limit ok', text: `${num(left)} kcal left of ${num(limit)}` })
     : h('p', { class: 'limit over', text: `${num(-left)} kcal over your ${num(limit)} limit` });
 
-  body.append(
-    h('div', { class: 'item-top' },
+  // The vitamins list needs room, so on that tab the ring and bars shrink to one line.
+  body.append(totalsTab === 'micros' && list.length
+    ? h('p', { class: 'macro-line' }, h('strong', { text: `${num(totals.calories)} kcal` }),
+      ` · P ${totals.protein} g · C ${totals.carbs} g · F ${totals.fat} g · `,
+      h('span', { class: left >= 0 ? 'limit ok' : 'limit over', text: left >= 0 ? `${num(left)} left` : `${num(-left)} over` }))
+    : h('div', { class: 'item-top' },
       ringWithLabel({ value: totals.calories, limit, size: 104, stroke: 10, label: `${num(totals.calories)} of ${num(limit)} calories` },
         num(totals.calories), 'kcal'),
       h('div', { class: 'totals-side' }, status,
@@ -162,13 +208,20 @@ export function renderTotals() {
 
   if (list.length) {
     const total = totals.calories || 1;
+    const tab = (id, label) => h('button', {
+      type: 'button', class: 'seg', text: label, 'aria-pressed': String(totalsTab === id),
+      onclick: () => { totalsTab = id; renderTotals(); },
+    });
     body.append(
-      h('h3', { class: 'sub-title', text: planned ? 'In this meal' : 'What is on the plate' }),
-      h('ul', { class: 'mini-list' }, list.map((item) => h('li', {},
-        h('span', { class: 'dot', style: { '--dot': colorOf(item) } }),
-        h('span', { class: 'mini-name', text: item.name }),
-        meter(item.calories / total, 'a'),
-        h('span', { class: 'mini-kcal', text: kcal(item.calories) })))));
+      h('div', { class: 'segmented totals-tabs', role: 'group', 'aria-label': 'Show' },
+        tab('foods', planned ? 'In this meal' : 'On the plate'), tab('micros', 'Vitamins & minerals')),
+      totalsTab === 'micros'
+        ? h('div', { class: 'micro-list' }, microRows(list))
+        : h('ul', { class: 'mini-list' }, list.map((item) => h('li', {},
+          h('span', { class: 'dot', style: { '--dot': colorOf(item) } }),
+          h('span', { class: 'mini-name', text: item.name }),
+          meter(item.calories / total, 'a'),
+          h('span', { class: 'mini-kcal', text: kcal(item.calories) })))));
   }
 }
 

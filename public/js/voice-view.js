@@ -4,6 +4,7 @@ import {
   colorOf, kcal, num, plural, toLocalInput, toast, whenLabel,
 } from './format.js';
 import { macrosFor } from './foods.js';
+import { perHundred } from './nutrients.js';
 import { createPicker } from './picker.js';
 import { createRepeat } from './sheet.js';
 import { createRecognizer, describeSpeechError, speechSupported } from './speech.js';
@@ -320,8 +321,10 @@ function changePanel(item) {
 /** The picker returns macros for an amount; keep per-100 g values so the grams box can rescale them. */
 function per100Of(food) {
   const k = food.grams > 0 ? 100 / food.grams : 0;
+  const micros = perHundred(food.micros, food.grams);
   return {
     calories: food.calories * k, protein: food.protein * k, carbs: food.carbs * k, fat: food.fat * k,
+    ...(micros ? { micros } : {}),
   };
 }
 

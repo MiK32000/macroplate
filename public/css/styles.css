@@ -189,6 +189,25 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .limit.ok { color: var(--accent); }
 .limit.over { color: var(--danger); }
 
+/* Vitamins and minerals */
+.micro-rows { display: flex; flex-direction: column; gap: 7px; }
+.micro-group { margin: 6px 0 0; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.micro-group:first-child { margin-top: 0; }
+.micro-row { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.9fr) minmax(36px, 1fr) 42px; align-items: center; gap: 8px; font-size: 0.88rem; }
+.micro-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
+.micro-amount { font-variant-numeric: tabular-nums; color: var(--muted); text-align: right; white-space: nowrap; }
+.meter-fill.v { background: var(--accent); }
+.meter-fill.over { background: var(--danger); }
+.macro-pct.over { color: var(--danger); font-weight: 700; }
+.micro-box .meter { background: var(--line); }
+#totals-body .micro-list { padding-right: 10px; scrollbar-gutter: stable; }
+.micro-box { margin-top: 10px; padding: 10px 12px; border-radius: 14px; background: var(--surface-2); }
+.micro-box > summary { cursor: pointer; font-weight: 650; font-size: 0.92rem; }
+.micro-box[open] > summary { margin-bottom: 10px; }
+.micro-rows .fineprint-left { margin-top: 4px; }
+.micro-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.micro-inputs .field-label { font-size: 0.78rem; }
+
 /* -------------------------------------------------------------------- auth */
 
 .auth { min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; }
@@ -266,8 +285,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .panel-overlay.bottom .panel-card { padding-bottom: calc(18px + env(safe-area-inset-bottom)); border-bottom: 0; border-radius: 28px 28px 0 0; overflow: hidden; }
 /* In the totals panel only the food list scrolls, so a swipe anywhere else still changes screen. */
 #totals-body { display: flex; flex-direction: column; gap: 12px; flex: 1; min-height: 0; }
-#totals-body .mini-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+#totals-body .mini-list, #totals-body .micro-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 #totals-body .sub-title { margin-top: 4px; }
+.totals-tabs { align-self: flex-start; }
+.totals-tabs .seg { padding: 0 12px; min-height: 32px; font-size: 0.88rem; }
 .panel-nav { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 8px; text-align: center; }
 .panel-nav .icon-btn[hidden] { display: block !important; visibility: hidden; }
 .panel-title h2 { font-size: 1.35rem; line-height: 1.2; overflow-wrap: anywhere; }

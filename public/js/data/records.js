@@ -1,4 +1,5 @@
 import { CATEGORIES } from '../foods.js';
+import { cleanMicros } from '../nutrients.js';
 import { DataError, isObject } from './settings.js';
 
 // The rules for meals and food logs, and the arithmetic behind the home plate and the calendar.
@@ -48,6 +49,7 @@ export function parseFood(body) {
     if (typeof body.variant !== 'string' || !/^[a-z]{1,16}$/.test(body.variant)) throw bad('Invalid variant.');
     variant = body.variant;
   }
+  const micros = cleanMicros(body.micros, (message) => { throw bad(message); });
   return {
     name: text(body.name, 'Name'),
     category: body.category,
@@ -58,6 +60,7 @@ export function parseFood(body) {
     protein: number(body.protein, 'Protein', { min: 0, max: 1000 }),
     carbs: number(body.carbs, 'Carbs', { min: 0, max: 1000 }),
     fat: number(body.fat, 'Fat', { min: 0, max: 1000 }),
+    ...(micros ? { micros } : {}), // vitamins and minerals, only the ones known
   };
 }
 
@@ -153,6 +156,7 @@ function normalizeId(id) {
 export const foodDto = (r) => ({
   id: r.id, name: r.name, category: r.category, color: r.color, variant: r.variant, grams: r.grams,
   calories: r.calories, protein: r.protein, carbs: r.carbs, fat: r.fat, eatenAt: r.eatenAt,
+  ...(r.micros ? { micros: r.micros } : {}),
 });
 
 export const mealDto = (r) => ({

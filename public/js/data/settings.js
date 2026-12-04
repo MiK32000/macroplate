@@ -11,7 +11,7 @@ export const THEMES = ['auto', 'light', 'dark'];
 export const ACCENTS = ['green', 'blue', 'orange', 'purple', 'pink'];
 export const PLATES = ['classic', 'slate', 'sky', 'blush', 'sage'];
 export const BACKGROUNDS = ['soft', 'sunrise', 'ocean', 'meadow', 'plain'];
-export const SWIPES = ['arrows', 'natural'];
+export const SWIPE_MODES = ['drag', 'keys'];
 
 export const DEFAULT_SETTINGS = Object.freeze({
   theme: 'auto',
@@ -22,7 +22,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   hints: true,         // arrow buttons around the home screen
   calorieLimit: 2000,  // daily limit used by the calendar rings and the totals view
   weekStart: 0,        // 0 = Sunday, 1 = Monday
-  swipe: 'arrows',     // 'arrows': swipe left = left arrow. 'natural': drag the page like a map
+  swipeMode: 'drag',   // 'drag': drag the page like a map (swipe left = Calendar, swipe up = Plate totals). 'keys': swipe left = left arrow
   servings: {},        // default grams per food id, e.g. { chicken: 200 }
 });
 
@@ -53,7 +53,7 @@ export function parseSettings(body) {
   if ('accent' in body) s.accent = oneOf(body.accent, ACCENTS, 'accent color');
   if ('plate' in body) s.plate = oneOf(body.plate, PLATES, 'plate style');
   if ('background' in body) s.background = oneOf(body.background, BACKGROUNDS, 'background');
-  if ('swipe' in body) s.swipe = oneOf(body.swipe, SWIPES, 'swipe direction');
+  if ('swipeMode' in body) s.swipeMode = oneOf(body.swipeMode, SWIPE_MODES, 'swipe direction');
   for (const key of ['spin', 'hints']) {
     if (key in body) {
       if (typeof body[key] !== 'boolean') throw new DataError(`Invalid ${key}.`);

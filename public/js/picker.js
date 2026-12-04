@@ -2,6 +2,7 @@ import { api } from './api.js';
 import { CHAINS, chainByName } from './chains.js';
 import { clear, h } from './dom.js';
 import { CATEGORIES, CATEGORY_META, PRESETS, macrosFor, servingFor } from './foods.js';
+import { NUTRIENTS, NUTRIENT_KEYS } from './nutrients.js';
 import { state } from './state.js';
 import { chip, field, numberInput } from './ui.js';
 
@@ -14,6 +15,12 @@ import { chip, field, numberInput } from './ui.js';
 const CHIP_IDS = ['mcdonalds', 'burgerking', 'wendys', 'tacobell', 'kfc', 'subway', 'pizzahut', 'dominos', 'dunkin', 'arbys', 'dairyqueen', 'littlecaesars'];
 const POPULAR_CHAINS = CHIP_IDS.map((id) => CHAINS.find((c) => c.id === id)).filter(Boolean);
 const SOURCE_NOTE = 'Menu data: USDA FoodData Central. Restaurant entries are older (around 2018) and not every chain is included, so check the restaurant\'s own nutrition page for exact numbers.';
+
+/** One line saying whether a food comes with vitamins and minerals. */
+const microNote = (m) => {
+  const n = Object.keys(m.micros ?? {}).length;
+  return n ? `Vitamins & minerals: ${n} of ${NUTRIENTS.length} listed` : 'No vitamin or mineral data listed for this food';
+};
 
 const kcalLabel = (item) => (item.serving
   ? `${Math.round((item.per100.calories * item.serving.grams) / 100)} kcal / serving`
@@ -120,15 +127,17 @@ export function createPicker() {
     const own = servingFor(p, state.settings);
     const grams = numberInput(own, { min: '1', max: '5000', 'aria-label': `Grams of ${p.name}` });
     const summary = h('p', { class: 'macro-summary' });
+    const note = h('p', { class: 'field-hint' });
     const update = () => {
       const m = macrosFor(p.per100, grams.value);
       summary.textContent = `${m.calories} kcal · P ${m.protein} g · C ${m.carbs} g · F ${m.fat} g`;
+      note.textContent = microNote(m);
     };
     grams.addEventListener('input', update);
     update();
     detail.append(
       field(`${p.name}: amount (g)`, grams, own !== p.serving ? `Your default serving (usual: ${p.serving} g).` : undefined),
-      summary);
+      summary, note);
     read = () => ({
       name: p.name, category: p.category, color: p.color ?? null, variant: p.variant ?? null,
       grams: Number(grams.value), ...macrosFor(p.per100, grams.value),
@@ -144,17 +153,28 @@ export function createPicker() {
     const protein = numberInput('', { placeholder: '0' });
     const carbs = numberInput('', { placeholder: '0' });
     const fat = numberInput('', { placeholder: '0' });
+    // Vitamins and minerals are optional: leave a box empty if the label does not say.
+    const microInputs = Object.fromEntries(NUTRIENTS.map((n) => [n.key, numberInput('', { placeholder: '—', 'aria-label': `${n.label} (${n.unit})` })]));
     detail.append(
       field('Name', name),
       h('div', { class: 'grid-2' }, field('Looks like', category), field('Amount (g)', grams)),
       h('p', { class: 'hint', text: 'Totals for the amount you ate:' }),
       h('div', { class: 'grid-4' }, field('Calories', calories), field('Protein g', protein), field('Carbs g', carbs), field('Fat g', fat)),
+      h('details', { class: 'micro-box' },
+        h('summary', { text: 'Vitamins & minerals (optional)' }),
+        h('p', { class: 'field-hint', text: 'Copy these from the nutrition label, for the amount you ate. Leave a box empty if the label does not list it: empty means unknown, not zero.' }),
+        h('div', { class: 'micro-inputs' }, NUTRIENTS.map((n) => field(`${n.label} (${n.unit})`, microInputs[n.key])))),
     );
-    read = () => ({
-      name: name.value.trim(), category: category.value, color: null, variant: null,
-      grams: Number(grams.value), calories: Number(calories.value || 0),
-      protein: Number(protein.value || 0), carbs: Number(carbs.value || 0), fat: Number(fat.value || 0),
-    });
+    read = () => {
+      const micros = {};
+      for (const key of NUTRIENT_KEYS) if (microInputs[key].value.trim() !== '') micros[key] = Number(microInputs[key].value);
+      return {
+        name: name.value.trim(), category: category.value, color: null, variant: null,
+        grams: Number(grams.value), calories: Number(calories.value || 0),
+        protein: Number(protein.value || 0), carbs: Number(carbs.value || 0), fat: Number(fat.value || 0),
+        ...(Object.keys(micros).length ? { micros } : {}),
+      };
+    };
   }
 
   /** A looked-up item: "how many" x "which portion", where portions come with the data or from a second request. */
@@ -163,6 +183,7 @@ export function createPicker() {
     const count = numberInput('1', { min: '0.1', max: '50', 'aria-label': 'How many' });
     const select = h('select', { class: 'input', 'aria-label': 'Portion' });
     const summary = h('p', { class: 'macro-summary' });
+    const note = h('p', { class: 'field-hint' });
     const status = h('p', { class: 'hint' });
 
     const options = () => [...portions, { label: 'grams', grams: 1 }];
@@ -172,6 +193,7 @@ export function createPicker() {
       const g = totalGrams();
       const m = macrosFor(item.per100, g);
       summary.textContent = `${m.calories} kcal · P ${m.protein} g · C ${m.carbs} g · F ${m.fat} g (${Math.round(g)} g)`;
+      note.textContent = microNote(m);
     };
     const paintOptions = () => {
       clear(select).append(...options().map((p, i) => h('option', { value: String(i), text: p.label })));
@@ -185,7 +207,7 @@ export function createPicker() {
     detail.append(
       h('p', { class: 'detail-title' }, h('strong', { text: item.name }), item.brand ? h('span', { class: 'result-sub', text: ` · ${item.brand}` }) : null),
       h('div', { class: 'grid-2' }, field('How many', count), field('Portion', select)),
-      summary, status);
+      summary, note, status);
     paintOptions();
 
     if (!portions.length) {

@@ -147,8 +147,17 @@ describe('settings', () => {
     assert.deepEqual(DEFAULT_SETTINGS.servings, {}); // the shared defaults are never changed
   });
 
+  test('swipes drag the page by default; the old swipe setting is ignored', () => {
+    assert.equal(DEFAULT_SETTINGS.swipeMode, 'drag');
+    assert.equal(parseSettings({}).swipeMode, 'drag');
+    assert.equal(parseSettings({ swipeMode: 'keys' }).swipeMode, 'keys');
+    const old = parseSettings({ swipe: 'arrows' }); // saved by the previous version
+    assert.equal(old.swipeMode, 'drag');
+    assert.equal('swipe' in old, false);
+  });
+
   test('invalid values are refused; unreadable stored settings fall back to defaults', () => {
-    for (const bad of [{ theme: 'neon' }, { calorieLimit: 50 }, { servings: { 'bad key!': 10 } }, { servings: { rice: 0 } }, { spin: 'yes' }, 'text', null]) {
+    for (const bad of [{ theme: 'neon' }, { swipeMode: 'sideways' }, { calorieLimit: 50 }, { servings: { 'bad key!': 10 } }, { servings: { rice: 0 } }, { spin: 'yes' }, 'text', null]) {
       assert.throws(() => parseSettings(bad), DataError, JSON.stringify(bad));
     }
     assert.equal(loadSettings({ theme: 'neon' }).theme, 'auto');

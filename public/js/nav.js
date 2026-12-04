@@ -30,14 +30,19 @@ const PAGES = new Set(['settings', 'calendar']); // full-screen pages that slide
 const NAMES = { home: 'Home', settings: 'Settings', calendar: 'Calendar', items: 'Item macros', totals: 'Plate totals' };
 
 const DURATION = 380;
+const SLACK = 800; // how long after a slide should have ended we stop waiting for the browser to say so
 const EASING = 'cubic-bezier(0.22, 0.8, 0.24, 1)';
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-let current = 'home';
+// A slide is never cut short: while one plays, the next key press or swipe is remembered
+// (only the latest) and runs as soon as the screen has landed. Interrupting a slide midway
+// is what used to leave screens stuck off to one side or invisible.
+let current = 'home'; // where the screen is going to be once the slide in progress has landed
 let hooks = {};
 const handlers = {};
-let running = [];
-let epoch = 0; // bumped on every move so a slide that was cut short cannot run its "done" step late
+let slideInProgress = null; // { land() } while a slide plays
+let queued = null;          // the latest move asked for during a slide
+let ignorePops = 0;         // popstate events caused by our own history.back()
 
 const el = (view) => $(`#view-${view}`);
 const base = () => $('#base');
@@ -59,25 +64,41 @@ function inScrollable(target, axis) {
   return false;
 }
 
-function finishRunning() {
-  for (const anim of running) anim.finish();
-  running = [];
+/**
+ * Plays several animations together and, once they have all ended (or the browser failed to
+ * tell us), removes them, runs `onDone` to hide whatever is now off screen, and then runs the
+ * move that was queued meanwhile. Every animation is removed exactly once.
+ */
+function slide(parts, onDone) {
+  const anims = parts.map(([node, frames]) => node.animate(frames, { duration: DURATION, easing: EASING, fill: 'both' }));
+  let landed = false;
+  const land = () => {
+    if (landed) return;
+    landed = true;
+    clearTimeout(timer);
+    for (const anim of anims) anim.cancel();
+    slideInProgress = null;
+    onDone?.();
+    const next = queued;
+    queued = null;
+    next?.();
+  };
+  const timer = setTimeout(land, DURATION + SLACK);
+  Promise.all(anims.map((anim) => anim.finished)).then(land, () => {});
+  slideInProgress = { land };
 }
 
-function play(node, frames, onDone) {
-  const id = epoch;
-  const anim = node.animate(frames, { duration: DURATION, easing: EASING, fill: 'forwards' });
-  running.push(anim);
-  let completed = false;
-  const complete = () => {
-    if (completed) return;
-    completed = true;
-    anim.cancel();
-    if (id === epoch) onDone?.();
-  };
-  anim.finished.then(complete).catch(() => {});
-  setTimeout(complete, DURATION + 200); // safety net if frames are very slow
-  return anim;
+/** Run `move` now, or right after the slide in progress has landed. */
+function whenLanded(move) {
+  if (!slideInProgress) return move();
+  queued = move;
+  return true;
+}
+
+/** Land the slide in progress immediately and forget any queued move (programmatic moves, Back button). */
+function landNow() {
+  queued = null;
+  slideInProgress?.land();
 }
 
 function setShown(view, shown) {
@@ -119,13 +140,17 @@ function transition(from, to, instant) {
     if (isPage) {
       const done = () => { base().hidden = true; hooks.onSettled?.(to, from); };
       if (quick) return done();
-      play(el(spoke), [{ transform: `translate(${dx * 100}%, 0)` }, { transform: 'translate(0, 0)' }]);
-      play(base(), [{ transform: 'translate(0, 0)', opacity: 1 }, { transform: `translate(${-dx * 22}%, 0)`, opacity: 0.55 }], done);
+      slide([
+        [el(spoke), [{ transform: `translate(${dx * 100}%, 0)` }, { transform: 'translate(0, 0)' }]],
+        [base(), [{ transform: 'translate(0, 0)', opacity: 1 }, { transform: `translate(${-dx * 22}%, 0)`, opacity: 0.55 }]],
+      ], done);
     } else {
       const done = () => { setShown('home', false); hooks.onSettled?.(to, from); };
       if (quick) return done();
-      play(slider(spoke), [{ transform: `translate(0, ${dy * 100}%)` }, { transform: 'translate(0, 0)' }]);
-      play(el('home'), [{ opacity: 1 }, { opacity: 0 }], done);
+      slide([
+        [slider(spoke), [{ transform: `translate(0, ${dy * 100}%)` }, { transform: 'translate(0, 0)' }]],
+        [el('home'), [{ opacity: 1 }, { opacity: 0 }]],
+      ], done);
     }
   } else {
     // spoke -> home
@@ -134,29 +159,35 @@ function transition(from, to, instant) {
       base().hidden = false;
       const done = () => { setShown(spoke, false); hooks.onSettled?.(to, from); };
       if (quick) return done();
-      play(el(spoke), [{ transform: 'translate(0, 0)' }, { transform: `translate(${dx * 100}%, 0)` }], done);
-      play(base(), [{ transform: `translate(${-dx * 22}%, 0)`, opacity: 0.55 }, { transform: 'translate(0, 0)', opacity: 1 }]);
+      slide([
+        [el(spoke), [{ transform: 'translate(0, 0)' }, { transform: `translate(${dx * 100}%, 0)` }]],
+        [base(), [{ transform: `translate(${-dx * 22}%, 0)`, opacity: 0.55 }, { transform: 'translate(0, 0)', opacity: 1 }]],
+      ], done);
     } else {
       const done = () => { setShown(spoke, false); hooks.onSettled?.(to, from); };
       if (quick) return done();
-      play(slider(spoke), [{ transform: 'translate(0, 0)' }, { transform: `translate(0, ${dy * 100}%)` }], done);
-      play(el('home'), [{ opacity: 0 }, { opacity: 1 }]);
+      slide([
+        [slider(spoke), [{ transform: 'translate(0, 0)' }, { transform: `translate(0, ${dy * 100}%)` }]],
+        [el('home'), [{ opacity: 0 }, { opacity: 1 }]],
+      ], done);
     }
   }
 }
 
-/** Switch screens. `instant` skips the slide; `fromPop` means the browser's Back button caused it. */
+/**
+ * Switch screens. `instant` skips the slide; `fromPop` means the browser's Back button caused it.
+ * Called from outside the input handlers (or by Back), it lands any slide in progress first.
+ */
 function go(to, { instant = false, fromPop = false } = {}) {
   if (to === current || !el(to)) return false;
-  finishRunning();
-  epoch += 1;
+  landNow();
   const from = current;
-  applyFinalState(from); // complete any slide that was cut short, so nothing is left half-shown
+  applyFinalState(from);
   current = to;
 
   if (!fromPop) {
     if (to !== 'home') history.pushState({ view: to }, '');
-    else if (history.state?.view) history.back();
+    else if (history.state?.view) { ignorePops += 1; history.back(); }
   }
 
   hooks.onStart?.(to, from);
@@ -168,11 +199,13 @@ function go(to, { instant = false, fromPop = false } = {}) {
 
 /* -------------------------------------------------------------------- input */
 
-/** Applies an arrow (from a key or a swipe). Returns true if something happened. */
+/** Applies an arrow (from a key or a swipe). Returns true if something happened (or will, once the slide lands). */
 function arrow(dir, source = 'key') {
-  if (handlers[current]?.onArrow?.(dir, source) === true) return true;
-  const to = MAP[current]?.[dir];
-  return to ? go(to) : false;
+  return whenLanded(() => {
+    if (handlers[current]?.onArrow?.(dir, source) === true) return true;
+    const to = MAP[current]?.[dir];
+    return to ? go(to) : false;
+  });
 }
 
 function onKeyDown(event) {
@@ -182,7 +215,7 @@ function onKeyDown(event) {
 
   if (event.key === 'Escape') {
     if (isEditable(event.target)) { event.target.blur(); event.preventDefault(); return; }
-    if (current !== 'home') { go('home'); event.preventDefault(); }
+    if (current !== 'home') { whenLanded(() => go('home')); event.preventDefault(); }
     return;
   }
   const dir = ARROWS[event.key];
@@ -221,12 +254,14 @@ function onTouchEnd(event) {
   }
 
   let dir = horizontal ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
-  // 'arrows': swiping left is the left arrow. 'natural': drag the page like a map.
-  if (state.settings.swipe === 'natural') dir = OPPOSITE[dir];
+  // 'drag' (the default) moves the page like a map: swiping left pulls the calendar in from the
+  // right, swiping up pulls the plate totals up from below. 'keys' swipes the way the arrow points.
+  if (state.settings.swipeMode !== 'keys') dir = OPPOSITE[dir];
   arrow(dir, 'swipe');
 }
 
 function onPopState(event) {
+  if (ignorePops > 0) { ignorePops -= 1; return; } // our own history.back(): the screen is already moving
   go(event.state?.view ?? 'home', { fromPop: true });
 }
 
@@ -246,7 +281,7 @@ export const nav = {
     // Buttons around the home screen and "back" buttons on the other screens.
     document.addEventListener('click', (event) => {
       const button = event.target.closest?.('[data-go]');
-      if (button) go(button.dataset.go);
+      if (button) whenLanded(() => go(button.dataset.go));
     });
   },
 
@@ -258,8 +293,7 @@ export const nav = {
 
   /** Back to home with no animation (sign-out, session expiry). */
   reset() {
-    finishRunning();
-    epoch += 1;
+    landNow();
     applyFinalState('home');
     current = 'home';
     if (history.state?.view) history.replaceState(null, '');

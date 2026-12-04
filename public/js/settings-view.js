@@ -284,8 +284,8 @@ export function renderSettings() {
 
     section('Navigation', 'Arrow keys move between screens; on a phone, swipe the same way.',
       h('div', { class: 'setting' }, h('span', { class: 'field-label', text: 'Swiping' }),
-        segmented('Swipe direction', [{ id: 'arrows', label: 'Match arrow keys' }, { id: 'natural', label: 'Drag the page' }], s.swipe, (swipe) => change({ swipe })),
-        h('p', { class: 'field-hint', text: 'Match arrow keys: swipe left = left arrow (Settings). Drag the page: swipe right to reach Settings, like pulling the page along.' })),
+        segmented('Swipe direction', [{ id: 'drag', label: 'Drag the page' }, { id: 'keys', label: 'Match arrow keys' }], s.swipeMode, (swipeMode) => change({ swipeMode })),
+        h('p', { class: 'field-hint', text: 'Drag the page: swipe left to reach the Calendar and swipe up for the plate totals, like pulling the page along. Match arrow keys: swipe the way the arrow points (swipe left = left arrow = Settings).' })),
       h('div', { class: 'setting' }, h('span', { class: 'field-label', text: 'Calendar week starts on' }),
         segmented('Week start', [{ id: 0, label: 'Sunday' }, { id: 1, label: 'Monday' }], s.weekStart, (weekStart) => change({ weekStart })))),
 

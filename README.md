@@ -14,16 +14,17 @@ Everything is one page. Home is in the middle and the other screens sit around i
                  down: plate totals
 ```
 
-| Key | Swipe (default) | From home | Coming back |
+| Key | Swipe (default: drag the page) | From home | Coming back |
 | --- | --- | --- | --- |
-| left arrow | swipe left | Settings: theme, accent, plate and background, spin, daily calorie limit, default serving sizes, swipe direction, week start | right arrow |
-| right arrow | swipe right | Calendar: month by default; **+** zooms to a week, **−** zooms out to the year; ring per day vs. your calorie limit; faded days have no records; plan a meal across a span of days | left arrow |
-| up arrow | swipe up | Item macros: the plate drops to the lower half and the camera turns and zooms to one food at a time. Left/right arrows (or swipes) step through the foods | down arrow |
-| down arrow | swipe down | Totals: calories against your limit, protein/carbs/fat split, per-food breakdown | up arrow |
+| left arrow | swipe right | Settings: theme, accent, plate and background, spin, daily calorie limit, default serving sizes, swipe direction, week start | right arrow (swipe left) |
+| right arrow | swipe left | Calendar: month by default; **+** zooms to a week, **−** zooms out to the year; ring per day vs. your calorie limit; faded days have no records; plan a meal across a span of days | left arrow (swipe right) |
+| up arrow | swipe down | Item macros: the plate drops to the lower half and the camera turns and zooms to one food at a time. Left/right arrows (or swipes) step through the foods | down arrow (swipe up) |
+| down arrow | swipe up | Totals: calories against your limit, protein/carbs/fat split, vitamins and minerals, per-food breakdown | up arrow (swipe down) |
 
 - `Esc` goes home from any screen (inside a text box it first leaves the box). Arrow keys are ignored while you are typing in a field.
 - On the plate itself a slow drag turns the plate; a quick flick changes screen.
-- Settings has a swipe option: "Match arrow keys" (swipe left = left arrow) or "Drag the page" (swipe right reaches Settings).
+- Swipes default to "Drag the page", like pulling the page along: swipe left to reach the Calendar, swipe up for the plate totals. Settings has a switch to "Match arrow keys" instead (swipe left = left arrow = Settings).
+- A slide is never cut short: if you press another arrow while a screen is sliding, the move waits until the slide has landed and then runs, so fast key presses can't leave a screen stuck half-way.
 - Calendar: up/down arrows move to the previous/next month, week or year; `T` jumps to today. Zoom with + and −, ctrl + scroll, a trackpad pinch, or a two-finger pinch on a phone. Double-click a day to zoom to its week.
 - The browser's Back button returns home from any screen.
 
@@ -53,6 +54,18 @@ burger, a sub or hot dog as a sandwich, a burrito or taco as a wrap, a pizza sli
 tomato soup is red and Zuppa Toscana is creamy), and a cup for drinks (a paper cup for coffee and tea, a clear cup with a straw for
 sodas, juices and shakes). Anything unrecognised gets a plain mound, and you can pick the look yourself under **Add > Custom food > Looks like**.
 The matching rules are in `public/js/food-category.js` and the models in `public/js/food-models.js`.
+
+## Vitamins and minerals
+
+Next to protein, carbs and fat, foods can carry 11 vitamins (A, C, D, E, K, B1, B2, B3, B6, folate, B12) and 6 minerals (calcium,
+iron, magnesium, potassium, zinc, sodium).
+
+- **Item macros (up arrow from home):** open "Vitamins & minerals" under the macros to see that one food's amounts and the percent of the FDA Daily Value.
+- **Plate totals:** the "Vitamins & minerals" tab adds up everything on the plate (or in the planned meal) against the Daily Value; sodium is a limit and turns red above 100%.
+- **Where the numbers come from:** the built-in foods carry typical values from USDA FoodData Central (`public/js/preset-micros.js`, with the USDA entry named on every row); restaurant and "everyday food" search results bring whatever the USDA entry lists; for **Custom food** you can type the values from a nutrition label (optional).
+- **Unknown is not zero.** If a food does not list a nutrient, it is left out rather than counted as 0. Totals show a `*` when some foods on the plate did not list that nutrient, so the real amount may be higher. Nutrients no food lists are not shown at all.
+- Daily Values are the adult FDA values (`public/js/nutrients.js`); they are a general reference, not personal medical advice. Packaged (Branded) USDA entries often list only the nutrients printed on the label, and a few built-in foods (corn flakes, hummus, flour tortilla) have no vitamin data yet.
+- Vitamins are stored on your device with the rest of each meal, and older backups and foods without them keep working.
 
 Set a free key from <https://fdc.nal.usda.gov/api-key-signup> as `FDC_API_KEY` (in Render's Environment tab, or your shell for local use).
 Without one the shared `DEMO_KEY` is used, which is limited to a handful of requests per hour for everyone and is usually exhausted.
@@ -155,6 +168,7 @@ Any host that runs Node 22.13+ works: run `npm ci` then `npm start`, set `HOST=0
 | 3D scene: plate, camera moves, focus on one food | `public/js/plate.js` |
 | Procedural 3D food models | `public/js/food-models.js` |
 | Food catalogue (nutrition per 100 g, which 3D model each food uses) | `public/js/foods.js` |
+| Vitamins and minerals: nutrient list, Daily Values, totals; the built-in foods' values | `public/js/nutrients.js`, `public/js/preset-micros.js` |
 
 ## Privacy and security
 
