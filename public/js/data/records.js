@@ -1,12 +1,12 @@
+import { CATEGORIES } from '../foods.js';
 import { DataError, isObject } from './settings.js';
 
 // The rules for meals and food logs, and the arithmetic behind the home plate and the calendar.
 // All of it runs on the user's device. Plain module (no browser APIs) so it is easy to test.
 
-export const CATEGORIES = [
-  'meat', 'fish', 'egg', 'rice', 'pasta', 'bread', 'veggie',
-  'salad', 'root', 'fruit', 'dairy', 'legume', 'sweet', 'other',
-];
+// One list for the food pickers, the 3D models and the validation here, so a new kind of
+// food can never be drawable but rejected when saved.
+export { CATEGORIES };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const bad = (message) => new DataError(message);

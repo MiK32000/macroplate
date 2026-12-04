@@ -48,7 +48,7 @@ describe('lookup helpers', () => {
     assert.equal(bigMac.brand, "McDonald's");
     assert.equal(bigMac.name, 'Big Mac');
     assert.deepEqual(bigMac.per100, { calories: 257, protein: 11.8, carbs: 20.1, fat: 15 });
-    assert.equal(bigMac.category, 'bread');
+    assert.equal(bigMac.category, 'burger');
     assert.equal(results[1].brand, "McDonald's"); // brand taken from "(McDonalds)"
     assert.equal(results[1].name, 'Big Mac');
     const sauce = results[2];
@@ -72,15 +72,68 @@ describe('lookup helpers', () => {
   });
 
   test('foods get a sensible 3D model from their name', () => {
-    assert.equal(guessModel('Big Mac').category, 'bread');
-    assert.equal(guessModel('Chicken sandwich').category, 'bread');
     assert.equal(guessModel('McNuggets 10 piece').category, 'meat');
     assert.equal(guessModel('Medium french fries').category, 'root');
     assert.equal(guessModel('Chicken nuggets, 10 pc').category, 'meat');
-    assert.equal(guessModel('Cheese pizza slice').category, 'dairy');
     assert.equal(guessModel('Caesar salad').category, 'salad');
     assert.equal(guessModel('Grilled salmon').category, 'fish');
-    assert.equal(guessModel('Vanilla latte').category, 'other');
+    assert.equal(guessModel('Cheddar cheese').category, 'dairy');
+    assert.equal(guessModel('Something unrecognisable').category, 'other');
+    assert.deepEqual(guessModel(undefined), { category: 'other', color: null, variant: null });
+  });
+
+  // "category" or "category/variant", as the 3D model builder receives them.
+  const look = (name) => { const m = guessModel(name); return m.variant ? `${m.category}/${m.variant}` : m.category; };
+
+  test('burgers, sandwiches and wraps each get their own model', () => {
+    for (const name of ['Big Mac', 'Whopper with cheese', 'Quarter Pounder with Cheese', 'Double Cheeseburger', 'Hamburger']) {
+      assert.equal(look(name), 'burger', name);
+    }
+    for (const name of ['Chicken sandwich', 'McChicken', 'Italian sub', 'Turkey hoagie', 'Philly cheesesteak']) {
+      assert.equal(look(name), 'sandwich', name);
+    }
+    assert.equal(look('Hot dog'), 'sandwich/hotdog');
+    for (const name of ['Chicken burrito', 'Crunchy taco', 'Chicken wrap', 'Cheese quesadilla', 'Crunchwrap Supreme']) {
+      assert.equal(look(name), 'wrap', name);
+    }
+  });
+
+  test('pizza has its own model, with a plain variant for cheese pizza', () => {
+    assert.equal(look('Pepperoni pizza slice'), 'pizza');
+    assert.equal(look('Cheese pizza slice'), 'pizza/plain');
+    assert.equal(look('Margherita pizza'), 'pizza/plain');
+  });
+
+  test('soups are soups (not the noodles or beans in them) and take their broth color from the name', () => {
+    assert.equal(look('Zuppa Toscana soup'), 'soup');
+    assert.equal(look('Chicken noodle soup'), 'soup/noodle');
+    assert.equal(look('Pasta e fagioli'), 'soup/noodle');
+    assert.equal(look('Minestrone'), 'soup');
+    assert.equal(look('Clam chowder'), 'soup');
+    assert.equal(look('Lobster bisque'), 'soup');
+    assert.equal(guessModel('Tomato soup').color, '#c9552f');
+    assert.equal(guessModel('Zuppa Toscana soup').color, '#ead9a8');
+    assert.equal(guessModel('Chicken noodle soup').color, '#e0b050');
+    assert.equal(look('Spaghetti'), 'pasta'); // noodles on their own are still pasta
+  });
+
+  test('drinks get a cup: hot ones a paper cup, cold ones a straw, colored by what is in them', () => {
+    assert.equal(look('Vanilla latte'), 'drink/hot');
+    assert.equal(look('Hot tea'), 'drink/hot');
+    for (const name of ['Iced vanilla latte', 'Strawberry milkshake', 'Orange juice', 'Cola', 'Sweet tea', 'Mango smoothie', 'Frozen lemonade']) {
+      assert.equal(look(name), 'drink', name);
+    }
+    assert.equal(guessModel('Strawberry milkshake').color, '#f08aa8');
+    assert.equal(guessModel('Orange juice').color, '#f5a623');
+    assert.equal(guessModel('Cola').color, '#4a2c1c');
+  });
+
+  test('dishes that merely contain a drink or dish word keep their own model', () => {
+    assert.equal(look('Coffee cake'), 'sweet');
+    assert.equal(look('Chocolate chip cookie'), 'sweet');
+    assert.equal(look('Mac and cheese'), 'pasta');
+    assert.equal(look('Egg McMuffin'), 'egg');
+    assert.equal(look('Chicken tenders'), 'meat');
   });
 });
 

@@ -324,7 +324,202 @@ function other({ color }) {
   return g;
 }
 
-const BUILDERS = { meat, fish, egg, rice, pasta, bread, veggie, salad, root, fruit, dairy, legume, sweet, other };
+/* ------------------------------------------------- restaurant-style dishes */
+
+const cyl = (top, bottom, height, seg = 32) => new THREE.CylinderGeometry(top, bottom, height, seg);
+
+/** Bun, patty, cheese, tomato, lettuce, sesame bun: `color` is the bun. */
+function burger({ rnd, color }) {
+  const g = new THREE.Group();
+  const bun = std(tint(color, rnd, 0.02, 0.05, 0.05), 0.55);
+  g.add(part(cyl(0.88, 0.8, 0.22, 40), bun, [0, 0.11, 0]));                         // bottom bun
+  g.add(part(cyl(0.93, 0.91, 0.2, 40), std(0x4a2a1c, 0.85), [0, 0.32, 0]));         // patty
+  g.add(part(new THREE.BoxGeometry(1.5, 0.04, 1.5), std(0xffc72c, 0.4),              // cheese, corners overhanging
+    [0, 0.44, 0], [0, Math.PI / 4 + 0.12, 0]));
+  g.add(part(cyl(0.72, 0.72, 0.07, 32), std(0xe0392d, 0.35), [0.1, 0.51, 0.04]));    // tomato
+  const leaf = std(0x6bbf4a, 0.55, { side: THREE.DoubleSide });
+  g.add(part(cyl(0.8, 0.8, 0.04, 32), leaf, [0, 0.56, 0]));
+  for (let i = 0; i < 14; i++) {                                                     // ruffled lettuce edge
+    const a = (i / 14) * TAU + rnd() * 0.2;
+    g.add(part(ball(10), leaf, [Math.cos(a) * 0.86, 0.58 + (rnd() - 0.5) * 0.04, Math.sin(a) * 0.86],
+      [rnd() * 0.5, -a, rnd() * 0.5], [0.3, 0.05, 0.22]));
+  }
+  g.add(part(dome(40), bun, [0, 0.62, 0], [0, 0, 0], [0.95, 0.66, 0.95]));          // top bun
+  const seed = std(0xfff1c9, 0.5);
+  for (let i = 0; i < 26; i++) {                                                     // sesame seeds
+    const t = 0.12 + rnd() * 1.0;
+    const p = rnd() * TAU;
+    g.add(part(ball(6), seed,
+      [Math.sin(t) * Math.cos(p) * 0.955, 0.62 + Math.cos(t) * 0.665, Math.sin(t) * Math.sin(p) * 0.955],
+      [0, -p, t * Math.cos(p) * 0.6], [0.07, 0.035, 0.045]));
+  }
+  return g;
+}
+
+/** A sub or sandwich on a long roll; `variant: 'hotdog'` swaps the filling for a sausage and mustard. */
+function sandwich({ rnd, color, variant }) {
+  const g = new THREE.Group();
+  const crust = std(tint(color, rnd, 0.02, 0.05, 0.05), 0.6);
+  const roll = new THREE.CapsuleGeometry(0.3, 1.35, 8, 20);
+  const half = (y, tilt, sy) => part(roll, crust, [0, y, 0], [tilt, 0, Math.PI / 2], [sy, 1, 1.06]);
+
+  if (variant === 'hotdog') {
+    g.add(half(0.14, 0, 0.5));
+    for (const side of [-1, 1]) {
+      g.add(part(roll, crust, [0, 0.3, side * 0.24], [side * 0.28, 0, Math.PI / 2], [0.5, 1, 0.5]));
+    }
+    g.add(part(new THREE.CapsuleGeometry(0.2, 1.65, 8, 18), std(0xb5502f, 0.45), [0, 0.38, 0], [0, 0, Math.PI / 2]));
+    const mustard = std(0xf4c20d, 0.4);
+    for (let i = 0; i < 16; i++) {
+      g.add(part(ball(8), mustard, [-0.78 + i * 0.104, 0.6, i % 2 ? 0.07 : -0.07], [0, 0, 0], [0.065, 0.04, 0.065]));
+    }
+    return g;
+  }
+
+  g.add(half(0.15, 0, 0.55));
+  g.add(half(0.56, -0.14, 0.55));
+  const leaf = std(0x6bbf4a, 0.55, { side: THREE.DoubleSide });
+  const ham = std(0xe9a2a2, 0.55);
+  const cheese = std(0xffc72c, 0.4);
+  const tomato = std(0xe0392d, 0.35);
+  for (let i = 0; i < 9; i++) {
+    g.add(part(ball(10), leaf, [-0.82 + i * 0.205, 0.37 + rnd() * 0.05, 0.12 + (rnd() - 0.5) * 0.12],
+      [rnd() * 0.4, 0, rnd() * 0.4], [0.24, 0.05, 0.2]));
+  }
+  for (let i = 0; i < 4; i++) {
+    g.add(part(cyl(0.2, 0.2, 0.04, 20), tomato, [-0.6 + i * 0.4, 0.38, 0.02], [0.15, 0, (rnd() - 0.5) * 0.4]));
+  }
+  for (let i = 0; i < 3; i++) {
+    g.add(part(ball(12), ham, [-0.55 + i * 0.55, 0.33, -0.04], [0, rnd(), 0.1], [0.4, 0.04, 0.26]));
+  }
+  g.add(part(new THREE.BoxGeometry(1.5, 0.025, 0.3), cheese, [0, 0.31, 0.1], [0.12, 0, 0]));
+  return g;
+}
+
+/** A burrito / wrap / taco, cut in half and stood up in foil so the filling shows. `color` is the tortilla. */
+function wrap({ rnd, color }) {
+  const g = new THREE.Group();
+  const skin = std(tint(color, rnd, 0.02, 0.05, 0.05), 0.75);
+  const foil = std(0xd6d9de, 0.35, { metalness: 0.3 });
+  const filling = [0xf4eddc, 0x4a2c20, 0x6bbf4a, 0xe0392d, 0x8a4a2c, 0xffc72c];
+  [[-0.36, 0.95, 0.06], [0.36, 0.8, -0.08]].forEach(([x, h, lean], k) => {
+    const half = new THREE.Group();
+    half.add(part(cyl(0.32, 0.32, h, 32), skin, [0, h / 2, 0]));
+    half.add(part(cyl(0.345, 0.345, h * 0.5, 32), foil, [0, h * 0.25, 0]));                // foil around the lower half
+    half.add(part(cyl(0.345, 0.38, 0.06, 32), foil, [0, h * 0.5 + 0.02, 0]));               // foil lip
+    half.add(part(cyl(0.255, 0.255, 0.02, 28), std(0xf4eddc, 0.8), [0, h + 0.005, 0]));     // cut face
+    for (let i = 0; i < 7; i++) {                                                          // the filling
+      const a = (i / 7) * TAU + rnd() * 0.6 + k;
+      const r = 0.05 + rnd() * 0.15;
+      half.add(part(ball(10), std(filling[(i + k) % filling.length], 0.6),
+        [Math.cos(a) * r, h + 0.02, Math.sin(a) * r], [0, 0, 0], [0.1, 0.045, 0.1]));
+    }
+    half.position.x = x;
+    half.rotation.z = lean;
+    g.add(half);
+  });
+  return g;
+}
+
+/** A pizza slice with crust. `color` is the cheese; `variant: 'plain'` has basil instead of pepperoni. */
+function pizza({ rnd, color, variant }) {
+  const angle = Math.PI * 0.3;
+  const wedge = (radius, inset) => {
+    const s = new THREE.Shape();
+    s.moveTo(inset * 0.6, 0);
+    s.absarc(0, 0, radius, inset, angle - inset, false);
+    s.lineTo(inset * 0.6, 0);
+    return s;
+  };
+  const dough = new THREE.ExtrudeGeometry(wedge(1.5, 0), { depth: 0.1, bevelEnabled: false, curveSegments: 28 });
+  const topping = new THREE.ExtrudeGeometry(wedge(1.4, 0.03), { depth: 0.05, bevelEnabled: false, curveSegments: 28 });
+  dough.rotateX(-Math.PI / 2);
+  topping.rotateX(-Math.PI / 2);
+
+  const g = new THREE.Group();
+  g.add(part(dough, std(0xe3b36a, 0.8)));
+  g.add(part(topping, std(color, 0.35), [0, 0.1, 0]));
+  g.add(part(new THREE.TorusGeometry(1.46, 0.12, 10, 32, angle), std(0xc98b3f, 0.75), [0, 0.1, 0], [-Math.PI / 2, 0, 0]));
+  const place = (radius, a, y) => [Math.cos(a) * radius, y, -Math.sin(a) * radius];
+  if (variant === 'plain') {
+    const basil = std(0x2f8f3a, 0.55);
+    for (let i = 0; i < 4; i++) {
+      g.add(part(ball(10), basil, place(0.45 + i * 0.25, angle * (0.3 + rnd() * 0.4), 0.17), [0, rnd() * TAU, 0], [0.13, 0.015, 0.08]));
+    }
+  } else {
+    const pep = std(0xa8272b, 0.45);
+    for (let i = 0; i < 4; i++) {
+      g.add(part(cyl(0.17, 0.17, 0.04, 20), std(tint(new THREE.Color(0xa8272b), rnd, 0.02, 0.1, 0.1), 0.45),
+        place(0.5 + i * 0.24, angle * (0.3 + rnd() * 0.4), 0.17)));
+    }
+    g.add(part(ball(8), pep, place(1.2, angle * 0.5, 0.17), [0, 0, 0], [0.04, 0.02, 0.04]));
+  }
+  return g;
+}
+
+/** A white bowl of soup. `color` is the broth; `variant: 'noodle'` floats noodles in it. */
+function soup({ rnd, color, variant }) {
+  const g = new THREE.Group();
+  const profile = [
+    [0, 0], [0.34, 0], [0.4, 0.03], [0.62, 0.17], [0.85, 0.4], [0.97, 0.62], [1.0, 0.66], [0.96, 0.67],
+    [0.93, 0.62], [0.8, 0.4], [0.58, 0.2], [0.34, 0.08], [0, 0.06],
+  ].map(([x, y]) => new THREE.Vector2(x, y));
+  g.add(part(new THREE.LatheGeometry(profile, 48), std(0xf4efe4, 0.35, { side: THREE.DoubleSide })));
+  g.add(part(new THREE.TorusGeometry(0.95, 0.024, 8, 48), std(0xb9533a, 0.5), [0, 0.58, 0], [Math.PI / 2, 0, 0]));   // bowl stripe
+  g.add(part(cyl(0.86, 0.86, 0.02, 40), std(color, 0.25), [0, 0.5, 0]));                                          // broth
+  g.add(part(cyl(0.5, 0.5, 0.005, 32), std(lighten(color, 0.12), 0.25), [0, 0.512, 0]));
+
+  const carrot = std(0xf08a24, 0.5);
+  const potato = std(0xf0dd9a, 0.6);
+  const pea = std(0x5fae3f, 0.5);
+  const spot = (reach) => {
+    const a = rnd() * TAU;
+    const r = Math.sqrt(rnd()) * reach;
+    return [Math.cos(a) * r, 0.53, Math.sin(a) * r];
+  };
+  if (variant === 'noodle') {
+    const noodle = std(0xf1d58a, 0.5);
+    for (let i = 0; i < 9; i++) {
+      g.add(part(new THREE.TorusGeometry(0.13 + rnd() * 0.07, 0.03, 6, 14, Math.PI * (1.2 + rnd() * 0.7)), noodle,
+        spot(0.6), [Math.PI / 2 + (rnd() - 0.5) * 0.3, 0, rnd() * TAU]));
+    }
+  }
+  const cube = new THREE.BoxGeometry(0.1, 0.1, 0.1);
+  for (let i = 0; i < 7; i++) g.add(part(cube, carrot, spot(0.65), [rnd(), rnd() * TAU, rnd()]));
+  for (let i = 0; i < 5; i++) g.add(part(cube, potato, spot(0.65), [rnd(), rnd() * TAU, rnd()], [1.3, 1.3, 1.3]));
+  for (let i = 0; i < 9; i++) g.add(part(ball(8), pea, spot(0.7), [0, 0, 0], [0.05, 0.05, 0.05]));
+  return g;
+}
+
+/** A cup with a lid. Cold drinks are a clear cup of colored liquid with a straw; `variant: 'hot'` is a paper cup with a sleeve. */
+function drink({ rnd, color, variant }) {
+  const g = new THREE.Group();
+  const lid = std(variant === 'hot' ? 0x3d3d40 : 0xf2f2f2, 0.5);
+  if (variant === 'hot') {
+    g.add(part(cyl(0.58, 0.42, 1.05, 40), std(0xf8f5ee, 0.8), [0, 0.525, 0]));
+    g.add(part(cyl(0.535, 0.475, 0.42, 40), std(color, 0.85), [0, 0.5, 0]));       // sleeve
+    g.add(part(cyl(0.63, 0.6, 0.09, 40), lid, [0, 1.08, 0]));
+    g.add(part(cyl(0.5, 0.56, 0.1, 40), lid, [0, 1.17, 0]));
+    g.add(part(cyl(0.07, 0.07, 0.025, 12), std(0x1c1c1e, 0.6), [0.28, 1.225, 0]));   // sip hole
+    return g;
+  }
+  const glass = std(0xffffff, 0.15, { transparent: true, opacity: 0.3, depthWrite: false });
+  g.add(part(cyl(0.58, 0.45, 1.0, 40), glass, [0, 0.5, 0]));
+  g.add(part(cyl(0.55, 0.43, 0.78, 40), std(color, 0.25), [0, 0.43, 0]));            // the drink
+  const ice = std(0xeaf6ff, 0.2, { transparent: true, opacity: 0.55 });
+  for (let i = 0; i < 4; i++) {
+    g.add(part(new THREE.BoxGeometry(0.2, 0.2, 0.2), ice, [(rnd() - 0.5) * 0.5, 0.78 + rnd() * 0.04, (rnd() - 0.5) * 0.5], [rnd(), rnd(), rnd()]));
+  }
+  g.add(part(cyl(0.62, 0.6, 0.07, 40), lid, [0, 1.03, 0]));
+  g.add(part(dome(36), std(0xf2f2f2, 0.2, { transparent: true, opacity: 0.5, depthWrite: false }), [0, 1.06, 0], [0, 0, 0], [0.55, 0.2, 0.55]));
+  g.add(part(cyl(0.04, 0.04, 1.3, 10), std(0xe53935, 0.45), [0.12, 1.2, 0], [0, 0, -0.16]));  // straw
+  return g;
+}
+
+const BUILDERS = {
+  meat, fish, egg, rice, pasta, bread, veggie, salad, root, fruit, dairy, legume, sweet,
+  burger, sandwich, wrap, pizza, soup, drink, other,
+};
 
 /** Builds one food model, centred on the origin, resting on y = 0, with a footprint radius of ~1. */
 export function buildFood(item) {

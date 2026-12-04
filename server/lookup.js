@@ -85,6 +85,7 @@ export function normalizeSearch(json) {
       serving: servingOf(food),
       category: model.category,
       color: model.color,
+      variant: model.variant,
     });
   }
   return out;

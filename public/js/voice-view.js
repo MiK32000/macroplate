@@ -37,7 +37,7 @@ const fromPreset = (preset, grams) => ({
 
 const fromLookup = (item, grams) => ({
   name: [item.brand, item.name].filter(Boolean).join(' ').slice(0, 80),
-  category: item.category, color: item.color ?? null, variant: null, grams, per100: item.per100,
+  category: item.category, color: item.color ?? null, variant: item.variant ?? null, grams, per100: item.per100,
 });
 
 /** A food as the server wants it: macros worked out for the chosen grams. */

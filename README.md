@@ -48,6 +48,12 @@ Its restaurant entries cover long-established chains (for example McDonald's, Su
 so values can differ from today's menus. Newer chains such as Chick-fil-A, Chipotle and Starbucks are only in USDA as packaged
 products, not menu items. For exact numbers use the restaurant's own nutrition page and enter them with "Custom food".
 
+**How restaurant items look on the plate.** Each item is drawn with a 3D model chosen from its name: a Big Mac or Whopper as a
+burger, a sub or hot dog as a sandwich, a burrito or taco as a wrap, a pizza slice, a bowl of soup (broth colored by the name, so
+tomato soup is red and Zuppa Toscana is creamy), and a cup for drinks (a paper cup for coffee and tea, a clear cup with a straw for
+sodas, juices and shakes). Anything unrecognised gets a plain mound, and you can pick the look yourself under **Add > Custom food > Looks like**.
+The matching rules are in `public/js/food-category.js` and the models in `public/js/food-models.js`.
+
 Set a free key from <https://fdc.nal.usda.gov/api-key-signup> as `FDC_API_KEY` (in Render's Environment tab, or your shell for local use).
 Without one the shared `DEMO_KEY` is used, which is limited to a handful of requests per hour for everyone and is usually exhausted.
 

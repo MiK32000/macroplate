@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
-  buildCalendar, buildPlate, makeFood, makeMeal, makeMealSpan, newId, normalizeFoodRecord, normalizeMealRecord, parseFood,
+  CATEGORIES, buildCalendar, buildPlate, makeFood, makeMeal, makeMealSpan, newId, normalizeFoodRecord, normalizeMealRecord, parseFood,
 } from '../public/js/data/records.js';
+import { CATEGORY_META } from '../public/js/foods.js';
 import { DEFAULT_SETTINGS, DataError, loadSettings, parseSettings } from '../public/js/data/settings.js';
 
 const DAY = 86_400_000;
@@ -32,6 +33,13 @@ describe('food entries', () => {
     assert.match(msg({ ...chicken, eatenAt: NOW - 400 * DAY }), /too far in the past/);
     assert.match(msg({ ...chicken, eatenAt: 1.5 }), /not a valid time/);
     assert.match(msg(null), /Invalid food/);
+  });
+
+  test('every kind of food the app can draw can also be saved (and nothing else)', () => {
+    for (const category of Object.keys(CATEGORY_META)) {
+      assert.equal(makeFood({ ...chicken, category, variant: 'hot' }, NOW).category, category, category);
+    }
+    assert.deepEqual([...CATEGORIES], Object.keys(CATEGORY_META));
   });
 
   test('a minute or two in the future is fine (clocks differ), and no time means now', () => {

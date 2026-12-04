@@ -204,7 +204,7 @@ export function createPicker() {
       const grams = totalGrams();
       return {
         name: [item.brand, item.name].filter(Boolean).join(' ').slice(0, 80),
-        category: item.category, color: item.color ?? null, variant: null,
+        category: item.category, color: item.color ?? null, variant: item.variant ?? null,
         grams: Math.round(grams * 10) / 10, ...macrosFor(item.per100, grams),
       };
     };
