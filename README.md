@@ -54,6 +54,17 @@ Speech is turned into text by the browser's own speech service (Chrome, Edge and
 do some installed home-screen apps). MacroPlate receives only the text; **no audio is recorded or stored**. Where speech is
 unavailable you can type, or use your phone keyboard's microphone key.
 
+**Safari (Mac, iPhone, iPad).** Safari uses Apple's speech engine, so voice entry works a little differently there:
+
+- It listens for **one sentence at a time**; tap the microphone again to add more (Chrome keeps listening).
+- It needs **Dictation (and Siri) turned on** in the device settings (Mac: System Settings > Keyboard > Dictation; iPhone/iPad:
+  Settings > General > Keyboard > Enable Dictation), permission for the site to use the **microphone** (Safari Settings > Websites),
+  and, on iPhone/iPad, **Speech Recognition** allowed for Safari (Settings > Privacy & Security). It also needs a secure (https) page.
+- It is not available in an app saved to the home screen, or before Safari 14.1 / iOS 14.5. Typing, or the keyboard's own microphone
+  key, always works.
+- If something is missing, the voice screen says which of these it is (an unexpected failure shows its error code). The logic is in
+  `public/js/speech.js` and is tested without a browser in `test/speech.test.js`; it has not been tried on real Apple devices from this project's development machine, so if it still fails for you, the message on the voice screen tells us where.
+
 **Restaurants (Add > Restaurants).** Search menu items and add them to what you ate or to a planned meal, choosing the serving size.
 Data comes from [USDA FoodData Central](https://fdc.nal.usda.gov/) (free, public domain), through the server so the key stays private.
 Its restaurant entries cover long-established chains (for example McDonald's, Subway, Taco Bell) and are older (around 2018),

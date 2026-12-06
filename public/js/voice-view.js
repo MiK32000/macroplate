@@ -11,7 +11,9 @@ import {
   describeAmount, fitPortion, genericPortions, lookupPortions, presetPortions,
 } from './portions.js';
 import { createRepeat } from './sheet.js';
-import { createRecognizer, describeSpeechError, speechSupported } from './speech.js';
+import {
+  createRecognizer, describeSpeechError, idleStatus, speechSupported,
+} from './speech.js';
 import { emit, state } from './state.js';
 import { field } from './ui.js';
 import { VOICE_EXAMPLES, parseVoice } from './voice-parse.js';
@@ -146,9 +148,7 @@ function buildListenStep() {
     mic.classList.toggle('listening', listening);
     mic.setAttribute('aria-pressed', String(listening));
     mic.setAttribute('aria-label', listening ? 'Stop listening' : 'Start listening');
-    status.textContent = listening
-      ? 'Listening… tell me what you ate or want to plan.'
-      : supported ? 'Tap the microphone and speak, or type below.' : 'Voice input is not available here. Type below, or use your keyboard\'s microphone key.';
+    status.textContent = listening ? 'Listening… tell me what you ate or want to plan.' : idleStatus();
   };
   paint(false);
 
