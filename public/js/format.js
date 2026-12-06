@@ -11,6 +11,11 @@ export const timeLabel = (ts) => new Date(ts).toLocaleTimeString([], { hour: 'nu
 export const num = (n) => Math.round(n).toLocaleString();
 export const kcal = (n) => `${num(n)} kcal`;
 export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+/** "2 slices (214 g)" when the amount was chosen in a familiar unit, else "150 g". */
+export const amountLabel = (food) => {
+  const grams = `${Math.round(food.grams * 10) / 10} g`;
+  return food.portion ? `${food.portion} (${grams})` : grams;
+};
 export const colorOf = (item) => item?.color || CATEGORY_META[item?.category]?.color || '#c9b79c';
 
 export function whenLabel(ts) {

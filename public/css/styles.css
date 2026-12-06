@@ -507,8 +507,14 @@ dialog::backdrop { background: rgb(8 14 10 / 0.5); }
 .review-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .review-item { display: flex; flex-direction: column; gap: 8px; }
 .review-item .row { flex-wrap: wrap; }
-.review-item .row-main { flex: 1 1 150px; }
+.review-item .row-main { flex: 1 1 90px; }
 .grams-wrap { display: inline-flex; align-items: center; gap: 4px; }
+/* count + unit side by side inside a list row (voice review); in a review row it takes a line of its own */
+.amount.compact { display: flex; gap: 6px; }
+.review-item .row > .amount.compact { flex: 1 1 100%; margin: 0 0 2px 24px; }
+.amount.compact .input { min-height: 36px; padding: 0 8px; }
+.amount.compact input { width: 70px; flex: none; text-align: right; }
+.amount.compact select { flex: 1; min-width: 0; max-width: 160px; }
 .grams-input { width: 78px; min-height: 36px; padding: 0 8px; text-align: right; }
 .row-sub.warn { color: var(--warn-ink); }
 .review-total { font-weight: 650; text-align: right; }

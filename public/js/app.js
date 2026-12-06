@@ -6,7 +6,7 @@ import {
 import { enterCalendar, initCalendar } from './calendar-view.js';
 import { nav } from './nav.js';
 import {
-  currentItemIndex, initPlateViews, renderItems, renderTotals, resetItems,
+  currentItemIndex, initPlateViews, renderItems, renderTotals, resetItems, scrollToTop,
 } from './plate-views.js';
 import { applySnapshot, sanitizeSnapshot } from './data/backup.js';
 import { local } from './data/local.js';
@@ -349,14 +349,16 @@ nav.init({
     if (to === 'settings') renderSettings();
     if (to === 'calendar') enterCalendar();
     if (to === 'items') {
+      resetItems(); // always start on the first food (before drawing the card, so card and plate agree)
       renderItems();
       layoutFor('items');
       scene?.setMode('items');
-      resetItems();
+      scrollToTop('items'); // and at the top of its card, however far it was scrolled last time
     } else if (to === 'totals') {
       renderTotals();
       layoutFor('totals');
       scene?.setMode('totals');
+      scrollToTop('totals');
     } else if (to === 'home') {
       layoutFor('home');
       scene?.setMode('home');

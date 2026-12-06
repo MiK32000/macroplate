@@ -3,9 +3,13 @@ import { clear, h, svg } from './dom.js';
 import {
   colorOf, kcal, num, plural, toLocalInput, toast, whenLabel,
 } from './format.js';
+import { createAmount } from './amount.js';
 import { macrosFor } from './foods.js';
 import { perHundred } from './nutrients.js';
 import { createPicker } from './picker.js';
+import {
+  describeAmount, fitPortion, genericPortions, lookupPortions, presetPortions,
+} from './portions.js';
 import { createRepeat } from './sheet.js';
 import { createRecognizer, describeSpeechError, speechSupported } from './speech.js';
 import { emit, state } from './state.js';
@@ -32,20 +36,35 @@ const keyWords = (s) => new Set(String(s).toLowerCase().split(/[^a-z0-9]+/).filt
 const sharesWord = (a, b) => { const B = keyWords(b); return [...keyWords(a)].some((w) => B.has(w)); };
 const macrosOf = (food) => macrosFor(food.per100, food.grams);
 
+// options are the units the amount can be counted in (slices, cups, oz...).
 const fromPreset = (preset, grams) => ({
   name: preset.name, category: preset.category, color: preset.color ?? null, variant: preset.variant ?? null, grams, per100: preset.per100,
+  options: presetPortions(preset),
 });
 
 const fromLookup = (item, grams) => ({
   name: [item.brand, item.name].filter(Boolean).join(' ').slice(0, 80),
   category: item.category, color: item.color ?? null, variant: item.variant ?? null, grams, per100: item.per100,
+  options: lookupPortions(item.serving ? [{ label: item.serving.label, grams: item.serving.grams }] : [], item.category),
 });
 
+const optionsOf = (food) => food.options ?? genericPortions(food.category);
+
+/** How the amount reads in the plain units ("2 slices"), or null when it is just grams. */
+function portionOf(food) {
+  const { option, count } = fitPortion(optionsOf(food), food.grams);
+  return describeAmount(option, count);
+}
+
 /** A food as the server wants it: macros worked out for the chosen grams. */
-const toApiFood = (food) => ({
-  name: food.name, category: food.category, color: food.color, variant: food.variant,
-  grams: Math.min(5000, Math.max(1, round1(food.grams))), ...macrosFor(food.per100, Math.min(5000, Math.max(1, food.grams))),
-});
+const toApiFood = (food) => {
+  const grams = Math.min(5000, Math.max(1, round1(food.grams)));
+  const portion = portionOf({ ...food, grams });
+  return {
+    name: food.name, category: food.category, color: food.color, variant: food.variant,
+    grams, ...(portion ? { portion } : {}), ...macrosFor(food.per100, grams),
+  };
+};
 
 /** How many grams of a looked-up food was meant: weights as said, otherwise a count of its serving. */
 async function gramsForLookup(item, pick) {
@@ -247,22 +266,31 @@ function renderItems() {
   const { list, total } = reviewEls;
   clear(list);
   if (!draft.items.length) list.append(h('li', { class: 'empty', text: 'No foods yet. Add one below.' }));
-  let sum = 0;
-  let pending = false;
+  const pending = draft.items.some((i) => i.status === 'loading');
+  // The total is worked out again from the foods as they are now, so it follows the amount boxes.
+  const totalText = () => {
+    if (pending) return 'Looking things up…';
+    const foods = draft.items.filter((i) => i.food);
+    if (!draft.items.length) return '';
+    return `Total: ${kcal(foods.reduce((sum, i) => sum + macrosOf(i.food).calories, 0))} for ${plural(foods.length, 'food')}`;
+  };
 
   for (const item of draft.items) {
     const food = item.food;
-    if (food) sum += macrosOf(food).calories;
-    if (item.status === 'loading') pending = true;
 
-    const grams = food && h('input', {
-      class: 'input grams-input', type: 'number', inputmode: 'decimal', min: '1', max: '5000', value: Math.round(food.grams * 10) / 10,
-      'aria-label': `Grams of ${food.name}`,
-    });
-    if (grams) {
-      grams.addEventListener('change', () => {
-        food.grams = Math.min(5000, Math.max(1, Number(grams.value) || food.grams));
-        renderItems();
+    const kcalEl = h('span', { class: 'row-kcal', text: food ? kcal(macrosOf(food).calories) : '' });
+    let amount = null;
+    if (food) {
+      const start = fitPortion(optionsOf(food), food.grams);
+      amount = createAmount({
+        options: optionsOf(food), option: start.option, count: start.count, compact: true, label: `${food.name}: `,
+        onChange: () => {
+          const g = amount.grams();
+          if (!(g >= 1)) return; // wait for a real amount
+          food.grams = Math.min(5000, round1(g));
+          kcalEl.textContent = kcal(macrosOf(food).calories);
+          total.textContent = totalText();
+        },
       });
     }
 
@@ -272,18 +300,18 @@ function renderItems() {
         h('div', { class: 'row-main' },
           h('strong', { text: food?.name ?? (item.status === 'loading' ? `Looking up “${item.phrase || item.brand}”…` : `“${item.heard}”`) }),
           h('span', { class: `row-sub${item.status === 'missing' ? ' warn' : ''}`, text: item.note || (food ? `from “${item.heard}”` : '') })),
-        grams ? h('span', { class: 'grams-wrap' }, grams, h('span', { class: 'unit', text: 'g' })) : null,
-        h('span', { class: 'row-kcal', text: food ? kcal(macrosOf(food).calories) : '' }),
+        kcalEl,
         h('button', { type: 'button', class: 'btn-link', text: item.editing ? 'Cancel' : 'Change', onclick: () => { item.editing = !item.editing; renderItems(); } }),
         h('button', {
           type: 'button', class: 'icon-btn', 'aria-label': `Remove ${food?.name ?? item.heard}`, title: 'Remove',
           onclick: () => { draft.items = draft.items.filter((x) => x !== item); renderItems(); },
-        }, '×')));
+        }, '×'),
+        amount?.el)); // on a line of its own under the name, so the count and unit have room
 
     if (item.editing) row.append(changePanel(item));
     list.append(row);
   }
-  total.textContent = pending ? 'Looking things up…' : draft.items.length ? `Total: ${kcal(sum)} for ${plural(draft.items.filter((i) => i.food).length, 'food')}` : '';
+  total.textContent = totalText();
 }
 
 /** Lets the user swap an item for something else: other matches, or a fresh search. */

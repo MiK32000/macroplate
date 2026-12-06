@@ -50,6 +50,9 @@ export function parseFood(body) {
     variant = body.variant;
   }
   const micros = cleanMicros(body.micros, (message) => { throw bad(message); });
+  // How the amount was chosen ("2 slices", "1 cup"), shown next to the grams. Optional.
+  let portion = null;
+  if (body.portion != null && body.portion !== '') portion = text(body.portion, 'Portion', { max: 40 });
   return {
     name: text(body.name, 'Name'),
     category: body.category,
@@ -60,6 +63,7 @@ export function parseFood(body) {
     protein: number(body.protein, 'Protein', { min: 0, max: 1000 }),
     carbs: number(body.carbs, 'Carbs', { min: 0, max: 1000 }),
     fat: number(body.fat, 'Fat', { min: 0, max: 1000 }),
+    ...(portion ? { portion } : {}),
     ...(micros ? { micros } : {}), // vitamins and minerals, only the ones known
   };
 }
@@ -156,6 +160,7 @@ function normalizeId(id) {
 export const foodDto = (r) => ({
   id: r.id, name: r.name, category: r.category, color: r.color, variant: r.variant, grams: r.grams,
   calories: r.calories, protein: r.protein, carbs: r.carbs, fat: r.fat, eatenAt: r.eatenAt,
+  ...(r.portion ? { portion: r.portion } : {}),
   ...(r.micros ? { micros: r.micros } : {}),
 });
 

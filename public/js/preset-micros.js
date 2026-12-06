@@ -1,4 +1,4 @@
-﻿// Vitamins and minerals per 100 g of each built-in food (see foods.js), in the order of
+// Vitamins and minerals per 100 g of each built-in food (see foods.js), in the order of
 // NUTRIENTS in nutrients.js:
 //   [vitA µg, vitC mg, vitD µg, vitE mg, vitK µg, B1 mg, B2 mg, B3 mg, B6 mg, folate µg,
 //    B12 µg, calcium mg, iron mg, magnesium mg, potassium mg, zinc mg, sodium mg]

@@ -1,7 +1,7 @@
 import { api } from './api.js';
 import { clear, h } from './dom.js';
 import {
-  addDays, colorOf, dayKey, kcal, num, plural, sameDay, startOfDay, timeLabel, toast,
+  addDays, amountLabel, colorOf, dayKey, kcal, num, plural, sameDay, startOfDay, timeLabel, toast,
 } from './format.js';
 import { nav } from './nav.js';
 import { ring } from './ring.js';
@@ -266,7 +266,7 @@ function renderDetail() {
   else {
     box.append(h('ul', { class: 'list' }, eaten.map((food) => h('li', { class: 'row compact' },
       h('span', { class: 'dot', style: { '--dot': colorOf(food) } }),
-      h('div', { class: 'row-main' }, h('strong', { text: food.name }), h('span', { class: 'row-sub', text: `${food.grams} g · ${timeLabel(food.eatenAt)}` })),
+      h('div', { class: 'row-main' }, h('strong', { text: food.name }), h('span', { class: 'row-sub', text: `${amountLabel(food)} · ${timeLabel(food.eatenAt)}` })),
       h('span', { class: 'row-kcal', text: kcal(food.calories) }),
       h('button', {
         type: 'button', class: 'icon-btn', 'aria-label': `Remove ${food.name}`, title: 'Remove',

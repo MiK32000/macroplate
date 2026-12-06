@@ -4,6 +4,9 @@ import { clear, h } from './dom.js';
 import { kcal, toast } from './format.js';
 import { CATEGORY_META, PRESETS, macrosFor, servingFor } from './foods.js';
 import { local } from './data/local.js';
+import {
+  defaultAmount, describeAmount, formatCount, optionText, presetPortions,
+} from './portions.js';
 import { DEFAULT_SETTINGS, emit, on, state } from './state.js';
 import { openTransfer } from './transfer-view.js';
 
@@ -123,21 +126,33 @@ function servingRows() {
   const list = h('div', { class: 'serving-list' });
   const rows = [];
   for (const preset of PRESETS) {
+    const unit = presetPortions(preset)[0]; // the unit people use for this food: slices, cups, oz...
     const input = h('input', {
-      class: 'input serving-input', type: 'number', inputmode: 'numeric', min: '1', max: '5000', step: '5',
-      'aria-label': `Default serving of ${preset.name} in grams`,
+      class: 'input serving-input', type: 'number', inputmode: 'decimal', min: '0', step: String(unit.step),
+      'aria-label': `Default serving of ${preset.name} in ${optionText(unit, 2)}`,
     });
+    const unitText = h('span', { class: 'unit' });
     const info = h('span', { class: 'serving-kcal' });
-    const reset = h('button', { type: 'button', class: 'btn-link', text: 'Reset', 'aria-label': `Reset ${preset.name} to ${preset.serving} g` });
+    const usualAmount = defaultAmount(preset, null);
+    const usual = describeAmount(usualAmount.option, usualAmount.count) ?? `${preset.serving} g`;
+    const reset = h('button', { type: 'button', class: 'btn-link', text: 'Reset', 'aria-label': `Reset ${preset.name} to ${usual}` });
     const row = h('div', { class: 'serving-row' },
       h('span', { class: 'dot', style: { '--dot': preset.color ?? CATEGORY_META[preset.category].color } }),
       h('span', { class: 'serving-name', text: preset.name }),
-      info, input, h('span', { class: 'unit', text: 'g' }), reset);
+      info, input, unitText, reset);
 
+    // 142 g of chicken is 5 oz (not 5.01): a count within a gram of a whole step is shown as that step.
+    const countFor = (grams) => {
+      const exact = grams / unit.grams;
+      const tidy = Math.round(exact / unit.step) * unit.step;
+      return Math.abs(exact - tidy) * unit.grams <= 1 ? tidy : Math.round(exact * 100) / 100;
+    };
     const paint = () => {
       const grams = servingFor(preset, state.settings);
-      input.value = String(grams);
-      info.textContent = kcal(macrosFor(preset.per100, grams).calories);
+      const count = countFor(grams);
+      input.value = formatCount(count);
+      unitText.textContent = optionText(unit, count);
+      info.textContent = `${grams} g · ${kcal(macrosFor(preset.per100, grams).calories)}`;
       reset.hidden = grams === preset.serving;
     };
     const commit = (grams) => {
@@ -148,8 +163,8 @@ function servingRows() {
       paint();
     };
     input.addEventListener('change', () => {
-      const grams = Math.round(Number(input.value));
-      if (!Number.isFinite(grams) || grams < 1 || grams > 5000) { paint(); toast('Enter a serving between 1 and 5000 g.', true); return; }
+      const grams = Math.round(Number(input.value) * unit.grams);
+      if (!Number.isFinite(grams) || grams < 1 || grams > 5000) { paint(); toast('Enter a serving between 1 g and 5000 g.', true); return; }
       commit(grams);
     });
     reset.addEventListener('click', () => commit(preset.serving));
@@ -161,7 +176,6 @@ function servingRows() {
   list.filter = (q) => rows.forEach((r) => { r.row.hidden = Boolean(q) && !r.preset.name.toLowerCase().includes(q); });
   return list;
 }
-
 let repaintData = null; // refreshes the "Your data" card if it is on screen
 on('backup-made', () => repaintData?.());
 on('data-imported', () => repaintData?.());
@@ -275,7 +289,7 @@ export function renderSettings() {
       h('label', { class: 'field limit-field' }, h('span', { class: 'field-label', text: 'Calories per day' }),
         h('span', { class: 'with-unit' }, limit, h('span', { class: 'unit', text: 'kcal' })))),
 
-    section('Default serving sizes', 'How many grams are filled in when you add a food to your plate or to a planned meal. You can still change the amount each time.',
+    section('Default serving sizes', 'How much is filled in when you add a food to your plate or to a planned meal, in the unit people use for it (slices, cups, ounces...). You can still change the amount each time.',
       search, servings,
       h('button', {
         type: 'button', class: 'btn btn-ghost', text: 'Reset all servings',

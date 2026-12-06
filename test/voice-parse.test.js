@@ -28,7 +28,7 @@ describe('what you ate', () => {
   });
 
   test('with no amount, a food counts as one default serving (your own if you changed it)', () => {
-    assert.deepEqual(summary(parse('chicken and rice')), ['chicken:150', 'rice:180']);
+    assert.deepEqual(summary(parse('chicken and rice')), ['chicken:142', 'rice:158']);
     assert.deepEqual(summary(parse('chicken', { servings: { chicken: 250 } })), ['chicken:250']);
   });
 
@@ -63,7 +63,7 @@ describe('plans', () => {
     assert.equal(r.intent, 'plan');
     assert.equal(r.meal, 'Dinner');
     assert.equal(r.when.getTime(), at(2026, 12, 4, 18, 30));
-    assert.deepEqual(summary(r), ['chicken:150', 'rice:180']);
+    assert.deepEqual(summary(r), ['chicken:142', 'rice:158']);
   });
 
   test('future wording and clock times without am/pm', () => {
@@ -100,7 +100,7 @@ describe('plans', () => {
 
     const daily = parse('breakfast every day for 10 days oatmeal');
     assert.deepEqual(daily.repeat, { days: [0, 1, 2, 3, 4, 5, 6], spanDays: 10 });
-    assert.deepEqual(summary(daily), ['oats:240']);
+    assert.deepEqual(summary(daily), ['oats:234']);
 
     assert.deepEqual(parse('dinner every monday for two weeks pasta').repeat, { days: [1], spanDays: 14 });
     assert.equal(parse('I had an apple').repeat, null);
@@ -111,12 +111,12 @@ describe('restaurants', () => {
   test('"from McDonald\'s" covers the whole order', () => {
     const r = parse("I had a Big Mac and fries from McDonald's");
     assert.equal(r.intent, 'eaten');
-    assert.deepEqual(summary(r), ["?big mac:-@McDonald's", "fries:117@McDonald's"]);
+    assert.deepEqual(summary(r), ["?big mac:-@McDonald's", "fries:113@McDonald's"]);
   });
 
   test('a chain named inside one item', () => {
     const r = parse("McDonald's fries and a banana");
-    assert.deepEqual(summary(r), ["fries:117@McDonald's", 'banana:118']);
+    assert.deepEqual(summary(r), ["fries:113@McDonald's", 'banana:118']);
     const bowl = parse('a Chipotle burrito bowl');
     assert.equal(bowl.items[0].brand, 'Chipotle');
     assert.equal(bowl.items[0].phrase, 'burrito bowl');

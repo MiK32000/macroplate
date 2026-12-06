@@ -1,7 +1,7 @@
 import { api } from './api.js';
 import { clear, h } from './dom.js';
 import {
-  addDays, colorOf, kcal, plural, sameDay, startOfDay, toLocalInput, toast, whenLabel,
+  addDays, amountLabel, colorOf, kcal, plural, sameDay, startOfDay, toLocalInput, toast, whenLabel,
 } from './format.js';
 import { createPicker } from './picker.js';
 import { emit, on as onEvent } from './state.js';
@@ -31,7 +31,7 @@ function buildLogPanel(opts) {
   const submit = h('button', { class: 'btn btn-primary btn-block', type: 'submit', text: 'Add to my plate' });
 
   const form = h('form', {
-    class: 'sheet-panel',
+    class: 'sheet-panel', novalidate: true, // our own checks explain problems better than the browser's step rules
     onsubmit: async (event) => {
       event.preventDefault();
       error.textContent = '';
@@ -159,7 +159,7 @@ function buildPlanPanel(opts) {
     items.forEach((item, index) => {
       list.append(h('li', { class: 'row compact' },
         h('span', { class: 'dot', style: { '--dot': colorOf(item) } }),
-        h('div', { class: 'row-main' }, h('strong', { text: item.name }), h('span', { class: 'row-sub', text: `${item.grams} g` })),
+        h('div', { class: 'row-main' }, h('strong', { text: item.name }), h('span', { class: 'row-sub', text: amountLabel(item) })),
         h('span', { class: 'row-kcal', text: kcal(item.calories) }),
         h('button', {
           type: 'button', class: 'icon-btn', 'aria-label': `Remove ${item.name}`, title: 'Remove',
@@ -180,7 +180,7 @@ function buildPlanPanel(opts) {
   });
 
   const form = h('form', {
-    class: 'sheet-panel',
+    class: 'sheet-panel', novalidate: true,
     onsubmit: async (event) => {
       event.preventDefault();
       error.textContent = '';

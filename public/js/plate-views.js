@@ -1,7 +1,7 @@
 import { api } from './api.js';
 import { clear, h } from './dom.js';
 import {
-  colorOf, energySplit, kcal, num, plural, timeLabel, toast, whenLabel,
+  amountLabel, colorOf, energySplit, kcal, num, plural, timeLabel, toast, whenLabel,
 } from './format.js';
 import { nav } from './nav.js';
 import { NUTRIENTS, formatAmount, percentDV, sumMicros } from './nutrients.js';
@@ -110,8 +110,8 @@ export function renderItems({ animate = null } = {}) {
   $('#items-count').textContent = `Item ${index + 1} of ${items.length}`;
   $('#items-title').textContent = item.name;
   $('#items-sub').textContent = planned
-    ? `${item.grams} g · planned for ${whenLabel(d.next.scheduledAt)}`
-    : `${item.grams} g · eaten at ${timeLabel(item.eatenAt)}`;
+    ? `${amountLabel(item)} · planned for ${whenLabel(d.next.scheduledAt)}`
+    : `${amountLabel(item)} · eaten at ${timeLabel(item.eatenAt)}`;
 
   clear(body).append(
     h('div', { class: 'item-top' },
@@ -158,6 +158,7 @@ function setItem(next, direction = 0) {
   index = ((next % items.length) + items.length) % items.length;
   state.scene?.focusItem(index);
   renderItems({ animate: direction || 1 });
+  scrollToTop('items'); // every food starts at the top of its card
   document.querySelector('#nav-status').textContent = `Item ${index + 1} of ${items.length}: ${items[index].name}`;
 }
 
@@ -171,7 +172,29 @@ export function resetItems() {
   state.scene?.focusItem(0);
 }
 
+/**
+ * Puts a macro screen's scrolling areas back at the top: the card itself, and on the totals screen
+ * the lists inside it. Called whenever the screen is shown, a different food is picked, or the
+ * totals tab changes, so the calories and macros are always the first thing you see.
+ */
+export function scrollToTop(view) {
+  const root = $(`#view-${view}`);
+  if (!root) return;
+  for (const node of root.querySelectorAll('.panel-card, .mini-list, .micro-list')) node.scrollTop = 0;
+}
+
 /* ------------------------------------------------------------------- totals */
+
+/** Switches between "On the plate" and "Vitamins & minerals" (a click, a left/right arrow, or a swipe). */
+function setTotalsTab(tab) {
+  if (totalsTab === tab) return;
+  const hadFocus = Boolean(document.activeElement?.closest?.('.totals-tabs'));
+  totalsTab = tab;
+  renderTotals();
+  scrollToTop('totals');
+  if (hadFocus) $('.totals-tabs [aria-pressed="true"]')?.focus({ preventScroll: true });
+  $('#nav-status').textContent = tab === 'micros' ? 'Vitamins and minerals' : 'Foods on the plate';
+}
 
 export function renderTotals() {
   const d = state.data;
@@ -210,7 +233,7 @@ export function renderTotals() {
     const total = totals.calories || 1;
     const tab = (id, label) => h('button', {
       type: 'button', class: 'seg', text: label, 'aria-pressed': String(totalsTab === id),
-      onclick: () => { totalsTab = id; renderTotals(); },
+      onclick: () => setTotalsTab(id),
     });
     body.append(
       h('div', { class: 'segmented totals-tabs', role: 'group', 'aria-label': 'Show' },
@@ -238,6 +261,18 @@ export function initPlateViews() {
       if (dir === 'left') { stepItem(-1); return true; }
       if (dir === 'right') { stepItem(1); return true; }
       return false;
+    },
+  });
+
+  // On the totals screen left shows the foods and right shows the vitamins and minerals.
+  nav.register('totals', {
+    onArrow(dir) {
+      if (dir !== 'left' && dir !== 'right') return false;
+      const d = state.data;
+      const list = d?.mode === 'planned' ? d.next.items : d?.eaten;
+      if (!list?.length) return false; // no tabs to switch between on an empty plate
+      setTotalsTab(dir === 'left' ? 'foods' : 'micros');
+      return true;
     },
   });
 }

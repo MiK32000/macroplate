@@ -1,8 +1,12 @@
+import { createAmount } from './amount.js';
 import { api } from './api.js';
 import { CHAINS, chainByName } from './chains.js';
 import { clear, h } from './dom.js';
-import { CATEGORIES, CATEGORY_META, PRESETS, macrosFor, servingFor } from './foods.js';
+import { CATEGORIES, CATEGORY_META, PRESETS, macrosFor } from './foods.js';
 import { NUTRIENTS, NUTRIENT_KEYS } from './nutrients.js';
+import {
+  GRAM_OPTION, defaultAmount, genericPortions, lookupPortions, presetPortions,
+} from './portions.js';
 import { state } from './state.js';
 import { chip, field, numberInput } from './ui.js';
 
@@ -124,31 +128,41 @@ export function createPicker() {
   }
 
   function presetDetail(p) {
-    const own = servingFor(p, state.settings);
-    const grams = numberInput(own, { min: '1', max: '5000', 'aria-label': `Grams of ${p.name}` });
+    const start = defaultAmount(p, state.settings);
     const summary = h('p', { class: 'macro-summary' });
     const note = h('p', { class: 'field-hint' });
-    const update = () => {
-      const m = macrosFor(p.per100, grams.value);
-      summary.textContent = `${m.calories} kcal · P ${m.protein} g · C ${m.carbs} g · F ${m.fat} g`;
-      note.textContent = microNote(m);
-    };
-    grams.addEventListener('input', update);
-    update();
-    detail.append(
-      field(`${p.name}: amount (g)`, grams, own !== p.serving ? `Your default serving (usual: ${p.serving} g).` : undefined),
-      summary, note);
-    read = () => ({
-      name: p.name, category: p.category, color: p.color ?? null, variant: p.variant ?? null,
-      grams: Number(grams.value), ...macrosFor(p.per100, grams.value),
+    const amount = createAmount({
+      options: presetPortions(p), option: start.option, count: start.count,
+      onChange: () => update(),
     });
+    function update() {
+      const m = macrosFor(p.per100, amount.grams());
+      summary.textContent = `${m.calories} kcal · P ${m.protein} g · C ${m.carbs} g · F ${m.fat} g (${Math.round(amount.grams())} g)`;
+      note.textContent = microNote(m);
+    }
+    update();
+    // (detail.append is the browser's own, which would print a null as the word "null")
+    detail.append(
+      h('p', { class: 'detail-title' }, h('strong', { text: p.name })),
+      amount.el,
+      ...(state.settings?.servings?.[p.id] ? [h('p', { class: 'field-hint', text: 'Starts at your own default serving (change it in Settings).' })] : []),
+      summary, note);
+    read = () => {
+      const grams = Math.round(amount.grams() * 10) / 10;
+      return {
+        name: p.name, category: p.category, color: p.color ?? null, variant: p.variant ?? null,
+        grams, ...(amount.portion() ? { portion: amount.portion() } : {}), ...macrosFor(p.per100, grams),
+      };
+    };
   }
 
   function customDetail() {
     const name = h('input', { class: 'input', type: 'text', maxlength: '80', placeholder: 'e.g. Grandma’s lasagna' });
     const category = h('select', { class: 'input' }, CATEGORIES.map((c) => h('option', { value: c, text: CATEGORY_META[c].label })));
     category.value = 'other';
-    const grams = numberInput('', { min: '1', max: '5000', placeholder: '150' });
+    // Grams to start with (a label gives grams), or ounces / fluid ounces if that is what you measured.
+    const amount = createAmount({ options: genericPortions('other'), option: GRAM_OPTION, count: '' });
+    category.addEventListener('change', () => amount.setOptions(genericPortions(category.value === 'drink' ? 'drink' : 'other'), { keepGrams: true }));
     const calories = numberInput('', { placeholder: '0' });
     const protein = numberInput('', { placeholder: '0' });
     const carbs = numberInput('', { placeholder: '0' });
@@ -157,7 +171,8 @@ export function createPicker() {
     const microInputs = Object.fromEntries(NUTRIENTS.map((n) => [n.key, numberInput('', { placeholder: '—', 'aria-label': `${n.label} (${n.unit})` })]));
     detail.append(
       field('Name', name),
-      h('div', { class: 'grid-2' }, field('Looks like', category), field('Amount (g)', grams)),
+      field('Looks like', category),
+      amount.el,
       h('p', { class: 'hint', text: 'Totals for the amount you ate:' }),
       h('div', { class: 'grid-4' }, field('Calories', calories), field('Protein g', protein), field('Carbs g', carbs), field('Fat g', fat)),
       h('details', { class: 'micro-box' },
@@ -170,7 +185,8 @@ export function createPicker() {
       for (const key of NUTRIENT_KEYS) if (microInputs[key].value.trim() !== '') micros[key] = Number(microInputs[key].value);
       return {
         name: name.value.trim(), category: category.value, color: null, variant: null,
-        grams: Number(grams.value), calories: Number(calories.value || 0),
+        grams: Math.round(amount.grams() * 10) / 10, ...(amount.portion() ? { portion: amount.portion() } : {}),
+        calories: Number(calories.value || 0),
         protein: Number(protein.value || 0), carbs: Number(carbs.value || 0), fat: Number(fat.value || 0),
         ...(Object.keys(micros).length ? { micros } : {}),
       };
@@ -180,54 +196,50 @@ export function createPicker() {
   /** A looked-up item: "how many" x "which portion", where portions come with the data or from a second request. */
   function lookupDetail(item) {
     let portions = item.serving ? [{ label: item.serving.label, grams: item.serving.grams }] : [];
-    const count = numberInput('1', { min: '0.1', max: '50', 'aria-label': 'How many' });
-    const select = h('select', { class: 'input', 'aria-label': 'Portion' });
     const summary = h('p', { class: 'macro-summary' });
     const note = h('p', { class: 'field-hint' });
     const status = h('p', { class: 'hint' });
 
-    const options = () => [...portions, { label: 'grams', grams: 1 }];
-    const current = () => options()[Number(select.value)] ?? options()[0];
-    const totalGrams = () => Math.max(0, (Number(count.value) || 0) * current().grams);
-    const update = () => {
-      const g = totalGrams();
+    // Starts on the item's own serving ("1 sandwich"), or on 100 g until its servings are known.
+    const startOptions = () => lookupPortions(portions, item.category);
+    const startAmount = (list) => (list[0].key === 'g' || !portions.length
+      ? { option: GRAM_OPTION, count: 100 }
+      : { option: list[0], count: 1 });
+    const first = startOptions();
+    const amount = createAmount({ options: first, ...startAmount(first), onChange: () => update() });
+    function update() {
+      const g = amount.grams();
       const m = macrosFor(item.per100, g);
       summary.textContent = `${m.calories} kcal · P ${m.protein} g · C ${m.carbs} g · F ${m.fat} g (${Math.round(g)} g)`;
       note.textContent = microNote(m);
-    };
-    const paintOptions = () => {
-      clear(select).append(...options().map((p, i) => h('option', { value: String(i), text: p.label })));
-      select.value = '0';
-      count.value = current().grams === 1 ? '100' : '1';
-      update();
-    };
-    select.addEventListener('change', () => { count.value = current().grams === 1 ? '100' : '1'; update(); });
-    count.addEventListener('input', update);
+    }
 
     detail.append(
       h('p', { class: 'detail-title' }, h('strong', { text: item.name }), item.brand ? h('span', { class: 'result-sub', text: ` · ${item.brand}` }) : null),
-      h('div', { class: 'grid-2' }, field('How many', count), field('Portion', select)),
-      summary, note, status);
-    paintOptions();
+      amount.el, summary, note, status);
+    update();
 
     if (!portions.length) {
       status.textContent = 'Looking up serving sizes…';
       api.portions(item.fdcId).then(({ portions: found }) => {
         if (selected?.item !== item) return; // the user moved on
         portions = found;
-        status.textContent = found.length ? '' : 'No serving sizes on file: enter grams.';
-        paintOptions();
+        status.textContent = found.length ? '' : 'No serving sizes on file: pick ounces or grams.';
+        const list = startOptions();
+        // Do not overwrite what the person already typed.
+        if (amount.touched) amount.setOptions(list);
+        else amount.setOptions(list, startAmount(list));
       }).catch(() => {
-        if (selected?.item === item) status.textContent = 'Could not load serving sizes: enter grams.';
+        if (selected?.item === item) status.textContent = 'Could not load serving sizes: pick ounces or grams.';
       });
     }
 
     read = () => {
-      const grams = totalGrams();
+      const grams = Math.round(amount.grams() * 10) / 10;
       return {
         name: [item.brand, item.name].filter(Boolean).join(' ').slice(0, 80),
         category: item.category, color: item.color ?? null, variant: item.variant ?? null,
-        grams: Math.round(grams * 10) / 10, ...macrosFor(item.per100, grams),
+        grams, ...(amount.portion() ? { portion: amount.portion() } : {}), ...macrosFor(item.per100, grams),
       };
     };
   }
@@ -271,7 +283,7 @@ export function createPicker() {
       if (!selected) throw new Error('Pick a food first.');
       const food = read();
       if (!food.name) throw new Error('Give your food a name.');
-      if (!(food.grams >= 1)) throw new Error('Enter how many grams.');
+      if (!(food.grams >= 1)) throw new Error('Enter how much you ate.');
       return food;
     },
     reset() {

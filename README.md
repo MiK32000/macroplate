@@ -19,7 +19,7 @@ Everything is one page. Home is in the middle and the other screens sit around i
 | left arrow | swipe right | Settings: theme, accent, plate and background, spin, daily calorie limit, default serving sizes, swipe direction, week start | right arrow (swipe left) |
 | right arrow | swipe left | Calendar: month by default; **+** zooms to a week, **−** zooms out to the year; ring per day vs. your calorie limit; faded days have no records; plan a meal across a span of days | left arrow (swipe right) |
 | up arrow | swipe down | Item macros: the plate drops to the lower half and the camera turns and zooms to one food at a time. Left/right arrows (or swipes) step through the foods | down arrow (swipe up) |
-| down arrow | swipe up | Totals: calories against your limit, protein/carbs/fat split, vitamins and minerals, per-food breakdown | up arrow (swipe down) |
+| down arrow | swipe up | Totals: calories against your limit, protein/carbs/fat split, then two tabs: **On the plate** (per-food breakdown) and **Vitamins & minerals**. Left arrow shows the foods, right arrow shows the vitamins and minerals (swipe right / left in "Drag the page" mode) | up arrow (swipe down) |
 
 - `Esc` goes home from any screen (inside a text box it first leaves the box). Arrow keys are ignored while you are typing in a field.
 - On the plate itself a slow drag turns the plate; a quick flick changes screen.
@@ -27,6 +27,17 @@ Everything is one page. Home is in the middle and the other screens sit around i
 - A slide is never cut short: if you press another arrow while a screen is sliding, the move waits until the slide has landed and then runs, so fast key presses can't leave a screen stuck half-way.
 - Calendar: up/down arrows move to the previous/next month, week or year; `T` jumps to today. Zoom with + and −, ctrl + scroll, a trackpad pinch, or a two-finger pinch on a phone. Double-click a day to zoom to its week.
 - The browser's Back button returns home from any screen.
+- Item macros and Plate totals always open at the top (calories and macros first), and each food on the Item macros screen starts at the top of its card, even if you had scrolled the vitamin list down before. The first food is shown every time you open Item macros.
+
+## Serving sizes
+
+Amounts are counted the way people measure them, not in grams: **How many** next to **Portion**.
+
+- Everyday foods use their natural unit: chicken, steak, salmon and tuna in **oz**; rice, oats, pasta and berries in **cups**; pizza, bread and bacon in **slices**; eggs, bananas and oranges by the piece; cola by the **can**; peanut butter in **tbsp**; coffee, milk and juice in **cups** (or **fl oz**). Grams are always the last choice in the list.
+- Things you count move in **whole numbers** (1 slice, 2 slices, never 1.1), cups in quarters (¼ cup), spoons and ounces in halves. Restaurant items start at their own serving ("1 sandwich", "1 slice") and count the same way, with ounces (or fluid ounces and cups for drinks) and grams as other choices.
+- Changing the portion keeps the amount: 1 cup of coffee becomes 8 fl oz. A serving that does not round neatly stays in grams.
+- Each food is still stored in grams (that is what the calories are worked out from); the entry also keeps a short `portion` label such as "2 slices", so screens can say "2 slices (214 g)". Older entries without one show just the grams.
+- **Settings > Default serving sizes** uses the same units (for example chicken in oz, rice in cups). The unit tables are in `public/js/portions.js` and `public/js/foods.js`.
 
 ## Voice entry and restaurant lookup
 
@@ -163,6 +174,7 @@ Any host that runs Node 22.13+ works: run `npm ci` then `npm start`, set `HOST=0
 | Calendar screen (month / week / year, rings) | `public/js/calendar-view.js`, `public/js/ring.js` |
 | Add food / plan meal sheet (default servings, repeat over days) | `public/js/sheet.js` |
 | Food chooser: everyday foods and restaurant menu search | `public/js/picker.js`, `public/js/chains.js` |
+| Serving units (oz, cups, slices...), whole-number steps, the "How many / Portion" control | `public/js/portions.js` (pure, tested), `public/js/amount.js` |
 | Voice: phrase parser (pure, tested), browser speech wrapper, dialog and review screen | `public/js/voice-parse.js`, `public/js/speech.js`, `public/js/voice-view.js` |
 | Food/restaurant lookup (USDA client, cache, rate limit) | `server/lookup.js`, `server/routes/lookup.js` |
 | 3D scene: plate, camera moves, focus on one food | `public/js/plate.js` |
