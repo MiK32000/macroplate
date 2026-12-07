@@ -4,6 +4,7 @@ import {
   colorOf, kcal, num, plural, toLocalInput, toast, whenLabel,
 } from './format.js';
 import { createAmount } from './amount.js';
+import { appleDevice, dictationTips } from './dictation.js';
 import { macrosFor } from './foods.js';
 import { perHundred } from './nutrients.js';
 import { createPicker } from './picker.js';
@@ -131,6 +132,41 @@ const makeItem = (parsedItem) => ({
 
 /* ----------------------------------------------------------- listen step */
 
+const TIP_KEY = 'mp-dictation-tip';
+const tipHidden = () => { try { return localStorage.getItem(TIP_KEY) === 'hidden'; } catch { return false; } };
+const rememberTip = (hidden) => {
+  try { if (hidden) localStorage.setItem(TIP_KEY, 'hidden'); else localStorage.removeItem(TIP_KEY); } catch { /* private mode: it just comes back next time */ }
+};
+
+/**
+ * On iPhone, iPad and Mac: a card that recommends the device's own keyboard dictation (it works in
+ * every browser there and is steadier than the page's microphone button) and says how to turn it on.
+ * It can be closed; closing is remembered, and a small link brings it back. Null on other devices.
+ */
+function dictationTip(device) {
+  const tips = dictationTips(device);
+  if (!tips) return null;
+  const slot = h('div', { class: 'tip-slot' });
+  const show = () => {
+    clear(slot).append(h('aside', { class: 'tip-card', role: 'note', 'aria-label': 'Dictation tip' },
+      h('div', { class: 'tip-head' },
+        h('strong', { text: tips.title }),
+        h('button', {
+          type: 'button', class: 'icon-btn', 'aria-label': 'Close this tip', title: 'Close',
+          onclick: () => { rememberTip(true); hide(); slot.querySelector('button')?.focus(); },
+        }, '×')),
+      h('ol', { class: 'tip-steps' }, tips.steps.map((step) => h('li', { text: step }))),
+      h('details', { class: 'tip-more' },
+        h('summary', { text: 'No microphone key?' }),
+        h('p', { class: 'field-hint', text: tips.setup }))));
+  };
+  const hide = () => {
+    clear(slot).append(h('button', { type: 'button', class: 'btn-link tip-again', text: 'Show dictation tips', onclick: () => { rememberTip(false); show(); } }));
+  };
+  if (tipHidden()) hide(); else show();
+  return slot;
+}
+
 function buildListenStep() {
   const status = h('p', { class: 'voice-status', role: 'status' });
   const error = h('p', { class: 'form-error', role: 'alert' });
@@ -143,12 +179,17 @@ function buildListenStep() {
 
   const supported = speechSupported();
   mic.hidden = !supported;
+  // iPhone, iPad and Mac: the keyboard's own dictation comes first, the microphone button here is the backup.
+  const device = appleDevice({ userAgent: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints });
+  const tip = dictationTip(device);
 
   const paint = (listening) => {
     mic.classList.toggle('listening', listening);
     mic.setAttribute('aria-pressed', String(listening));
     mic.setAttribute('aria-label', listening ? 'Stop listening' : 'Start listening');
-    status.textContent = listening ? 'Listening… tell me what you ate or want to plan.' : idleStatus();
+    status.textContent = listening
+      ? 'Listening… tell me what you ate or want to plan.'
+      : device && supported ? 'Or use the microphone button here and say a sentence.' : idleStatus();
   };
   paint(false);
 
@@ -179,11 +220,13 @@ function buildListenStep() {
     VOICE_EXAMPLES.map((text) => h('button', { type: 'button', class: 'chip', text: `“${text}”`, onclick: () => { box.value = text; box.focus(); } })));
 
   const view = h('div', { class: 'voice-listen' },
-    status, h('div', { class: 'mic-row' }, mic), box, error, review,
+    tip, status, h('div', { class: 'mic-row' }, mic), box, error, review,
     h('p', { class: 'field-hint', text: 'Try one of these:' }), examples,
     h('p', { class: 'fineprint-left', text: 'Your browser turns speech into text with its own speech service. MacroPlate receives only the text and does not record or keep your voice.' }));
 
-  return { view, box, start: () => { if (supported) recognizer.start(''); else box.focus(); } };
+  // On Apple devices, opening the screen brings up the keyboard (with its dictation key) instead of
+  // starting the page's microphone; elsewhere the page starts listening right away.
+  return { view, box, start: () => { if (supported && !device) recognizer.start(''); else box.focus(); } };
 }
 
 const micIcon = (size) => svg('svg', { viewBox: '0 0 24 24', width: size, height: size, 'aria-hidden': 'true' },

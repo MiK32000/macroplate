@@ -489,6 +489,15 @@ dialog::backdrop { background: rgb(8 14 10 / 0.5); }
 #voice-body { display: flex; flex-direction: column; gap: 14px; }
 .voice-listen { display: flex; flex-direction: column; gap: 12px; }
 .voice-status { text-align: center; color: var(--muted); min-height: 1.4em; }
+/* the closable "use your keyboard's dictation" card (iPhone, iPad, Mac) */
+.tip-card { padding: 12px 8px 12px 14px; border-radius: 14px; background: var(--accent-soft); border-left: 4px solid var(--accent); }
+.tip-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.tip-head strong { line-height: 1.3; padding-top: 6px; }
+.tip-steps { margin: 6px 8px 4px 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 0.92rem; }
+.tip-more { margin: 6px 8px 2px 0; font-size: 0.88rem; }
+.tip-more summary { cursor: pointer; color: var(--accent); font-weight: 650; }
+.tip-more p { margin-top: 4px; }
+.tip-again { align-self: flex-start; }
 .mic-row { display: flex; justify-content: center; }
 .mic-big {
   display: grid; place-items: center; width: 88px; height: 88px; border: 0; border-radius: 50%; cursor: pointer;

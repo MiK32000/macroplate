@@ -54,7 +54,13 @@ Speech is turned into text by the browser's own speech service (Chrome, Edge and
 do some installed home-screen apps). MacroPlate receives only the text; **no audio is recorded or stored**. Where speech is
 unavailable you can type, or use your phone keyboard's microphone key.
 
-**Safari (Mac, iPhone, iPad).** Safari uses Apple's speech engine, so voice entry works a little differently there:
+**iPhone, iPad and Mac.** The voice screen recommends the device's own **keyboard dictation** first, in a closable card:
+opening the screen puts the cursor in the text box (so the iPhone keyboard comes up) instead of starting the page's microphone, and
+the card says how to use it (iPhone/iPad: the keyboard's microphone; Mac: the microphone key or Fn twice) and where to turn Dictation
+on. Closing the card is remembered on that device, and a "Show dictation tips" link brings it back. The page's own microphone button is still there as the backup.
+It is shown for any browser on those devices (`public/js/dictation.js`, tested in `test/dictation.test.js`).
+
+**Safari (Mac, iPhone, iPad).** Safari uses Apple's speech engine, so the page's microphone button works a little differently there:
 
 - It listens for **one sentence at a time**; tap the microphone again to add more (Chrome keeps listening).
 - It needs **Dictation (and Siri) turned on** in the device settings (Mac: System Settings > Keyboard > Dictation; iPhone/iPad:
