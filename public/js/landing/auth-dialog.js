@@ -2,21 +2,52 @@
 // /#login and /#signup open it too (the app sends signed-out visitors to /#login), and the browser's
 // Back button closes it. It talks to the server only to sign in or create the account: the name typed
 // at sign-up is saved in this device's own storage and never sent anywhere.
+//
+// Its third tab, "QR code", shows a code that opens this home page (so a phone can scan it from a
+// computer's screen) with the address written out underneath. The code is drawn here, on the device.
 
 import { api } from '../api.js';
 import { local } from '../data/local.js';
 import { openStore } from '../data/store.js';
 
 const APP_PAGE = '/app/';
-const HASH = { login: '#login', register: '#signup' };
-const WHICH = { '#login': 'login', '#signup': 'register' };
+const HASH = { login: '#login', register: '#signup', qr: '#qr' };
+const WHICH = { '#login': 'login', '#signup': 'register', '#qr': 'qr' };
 const TEXT = {
   login: { title: 'Welcome back', tagline: 'Log in to see your plate.' },
   register: { title: 'Create your account', tagline: 'It takes under a minute. Your meals stay on your device.' },
+  qr: { title: 'Open it on your phone', tagline: 'Point your phone’s camera at the code, or type the address.' },
 };
+const FINE_ACCOUNT = 'Online, only a one-way hash of your email and password is kept. Your meals, plans and name stay on your own device.';
+const FINE_QR = 'The code holds only this page’s address. Nothing about you is in it.';
 const CLOSE_MS = 260;
+const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const $ = (selector, root = document) => root.querySelector(selector);
+
+/** The home page's address, with https:// (or http:// when you are running it on your own computer). */
+export const homeLink = () => `${location.origin}/`;
+
+/** Draws the QR code for `link` into `box` as an SVG: black squares on white, as scanners expect. */
+async function drawQr(box, link) {
+  const { qrMatrix, qrPath, QUIET_ZONE } = await import('./qr-code.js');
+  const qr = qrMatrix(link);
+  const side = qr.size + QUIET_ZONE * 2;
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${side} ${side}`);
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', `QR code that opens ${link}`);
+  svg.setAttribute('shape-rendering', 'crispEdges');
+  const paper = document.createElementNS(SVG_NS, 'rect');
+  paper.setAttribute('width', String(side));
+  paper.setAttribute('height', String(side));
+  paper.setAttribute('fill', '#ffffff');
+  const ink = document.createElementNS(SVG_NS, 'path');
+  ink.setAttribute('d', qrPath(qr));
+  ink.setAttribute('fill', '#000000');
+  svg.append(paper, ink);
+  box.replaceChildren(svg);
+}
 
 /** Saves the typed name on this device (the server is never sent it). */
 async function saveNameOnDevice(accountId, displayName) {
@@ -42,19 +73,35 @@ export function initAuthDialog() {
 
   /* ------------------------------------------------------------ tabs */
 
+  let qrDrawn = false;
+
+  /** The code is made the first time its tab is shown, not when the page loads. */
+  function showQr() {
+    $('#qr-link').textContent = homeLink();
+    if (qrDrawn) return;
+    qrDrawn = true;
+    drawQr($('#qr-box'), homeLink()).catch((err) => {
+      qrDrawn = false;
+      $('#qr-box').textContent = 'The code could not be drawn here. Use the address below.';
+      console.warn('QR code did not draw', err);
+    });
+  }
+
   function setTab(next) {
     which = next;
-    const login = next === 'login';
-    $('#tab-login').setAttribute('aria-selected', String(login));
-    $('#tab-register').setAttribute('aria-selected', String(!login));
-    $('#form-login').hidden = !login;
-    $('#form-register').hidden = login;
+    for (const [name, tab, panel] of [['login', '#tab-login', '#form-login'], ['register', '#tab-register', '#form-register'], ['qr', '#tab-qr', '#panel-qr']]) {
+      $(tab).setAttribute('aria-selected', String(name === next));
+      $(panel).hidden = name !== next;
+    }
     $('#auth-title').textContent = TEXT[next].title;
     $('#auth-tagline').textContent = TEXT[next].tagline;
+    $('#auth-fine').textContent = next === 'qr' ? FINE_QR : FINE_ACCOUNT;
     for (const el of dialog.querySelectorAll('.form-error')) el.textContent = '';
+    if (next === 'qr') showQr();
   }
 
   function focusFirstField() {
+    if (which === 'qr') return; // nothing to type: leave focus where it is (on the tab, if it was clicked)
     (which === 'login' ? $('#login-email') : $('#register-name'))?.focus({ preventScroll: true });
   }
 
@@ -62,7 +109,7 @@ export function initAuthDialog() {
 
   /** `push`: a click added a history entry, so Back closes the pop-up. */
   function open(next, { push = false } = {}) {
-    if (signedIn) { // already logged in: /#login just means "take me to my plate"
+    if (signedIn && next !== 'qr') { // already logged in: /#login just means "take me to my plate"
       location.assign(APP_PAGE);
       return;
     }
@@ -112,6 +159,7 @@ export function initAuthDialog() {
 
   $('#tab-login').addEventListener('click', () => open('login'));
   $('#tab-register').addEventListener('click', () => open('register'));
+  $('#tab-qr').addEventListener('click', () => open('qr'));
 
   for (const button of dialog.querySelectorAll('.pw-toggle')) {
     button.addEventListener('click', () => {
@@ -157,6 +205,7 @@ export function initAuthDialog() {
     /** Called once the server says there is a session: the pop-up has nothing left to do. */
     setSignedIn() {
       signedIn = true;
+      if (WHICH[location.hash] === 'qr') return; // the code is not about an account: leave it up
       if (WHICH[location.hash]) location.replace(APP_PAGE); // opened by /#login: they meant "take me to my plate"
       else close();
     },

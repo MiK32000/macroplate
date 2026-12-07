@@ -42,6 +42,15 @@ describe('pages', () => {
     assert.ok(!html.includes('id="app-view"'), 'the app is not on the home page');
   });
 
+  test('the pop-up has a QR code tab, next to Sign up, with a place for the plain-text address', async () => {
+    const html = await (await fetch(`${base}/`)).text();
+    const tabs = [...html.matchAll(/<button class="tab" id="(tab-[a-z]+)"/g)].map((m) => m[1]);
+    assert.deepEqual(tabs, ['tab-login', 'tab-register', 'tab-qr']);
+    assert.match(html, /id="panel-qr"/);
+    assert.match(html, /id="qr-box"/);
+    assert.match(html, /id="qr-link"/);
+  });
+
   test('the app lives at /app/ (and /app goes there), and no longer holds the sign-in form', async () => {
     const redirect = await fetch(`${base}/app`, { redirect: 'manual' });
     assert.ok([301, 302, 308].includes(redirect.status));

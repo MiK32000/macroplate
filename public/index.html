@@ -342,6 +342,7 @@
       <div class="tabs" role="tablist" aria-label="Account">
         <button class="tab" id="tab-login" type="button" role="tab" aria-selected="true" aria-controls="form-login">Log in</button>
         <button class="tab" id="tab-register" type="button" role="tab" aria-selected="false" aria-controls="form-register">Sign up</button>
+        <button class="tab" id="tab-qr" type="button" role="tab" aria-selected="false" aria-controls="panel-qr">QR code</button>
       </div>
 
       <form id="form-login" class="stack">
@@ -382,7 +383,12 @@
         <button class="btn btn-primary btn-block" type="submit">Create account</button>
       </form>
 
-      <p class="fineprint">Online, only a one-way hash of your email and password is kept. Your meals, plans and name stay on your own device.</p>
+      <div id="panel-qr" class="qr-panel" hidden>
+        <div class="qr-box" id="qr-box"></div>
+        <p class="qr-link" id="qr-link"></p>
+      </div>
+
+      <p class="fineprint" id="auth-fine">Online, only a one-way hash of your email and password is kept. Your meals, plans and name stay on your own device.</p>
     </div>
   </dialog>
 </body>

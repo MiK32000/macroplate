@@ -8,7 +8,7 @@ ate today on a 3D plate. If you haven't eaten yet today it shows your next plann
 
 | Address | What it is |
 | --- | --- |
-| `/` | The **home page**: a tour of the app with live demos, for people who are not signed in yet. **Log in** and **Sign up** (top right, and in the page's buttons) open a pop-up that slides up on a phone and scales in on a larger screen. Esc, the ✕, a tap on the dimmed area, or the Back button closes it. `/#login` and `/#signup` open it directly. |
+| `/` | The **home page**: a tour of the app with live demos, for people who are not signed in yet. **Log in** and **Sign up** (top right, and in the page's buttons) open a pop-up that slides up on a phone and scales in on a larger screen. Esc, the ✕, a tap on the dimmed area, or the Back button closes it. `/#login` and `/#signup` open it directly. A third tab, **QR code** (`/#qr`), shows a code that opens the home page, so a phone can scan it from a computer's screen, with the address written out below it (for example `https://macroplate-qjdu.onrender.com/`). |
 | `/app/` | **Your own page**: the plate, calendar, settings and the rest, described below. Signing in or up takes you here; the installed app starts here too. Visiting it signed out sends you to `/#login`, and visiting `/#login` while signed in sends you to `/app/`. |
 
 The home page has no analytics and loads nothing from other sites. Its demos are the real thing, not
@@ -202,7 +202,8 @@ Any host that runs Node 22.13+ works: run `npm ci` then `npm start`, set `HOST=0
 | Boot (sends signed-out visitors to `/#login`), the plate's home screen | `public/js/app.js` |
 | Home page (`/`) markup and styles | `public/index.html`, `public/css/site.css` |
 | Home page: boot, scroll reveal, signed-in state | `public/js/landing.js` |
-| Log in / Sign up pop-up (animation, Back button, `/#login`, forms) | `public/js/landing/auth-dialog.js` |
+| Log in / Sign up / QR code pop-up (animation, Back button, `/#login`, forms) | `public/js/landing/auth-dialog.js` |
+| QR code maker (byte mode, error correction M, versions 1-10; drawn on the device, no outside service; tested against the standard's worked example and a decoder) | `public/js/landing/qr-code.js`, `test/qr-code.test.js` |
 | Home page demos: self-playing meal and typing, tour, look customiser, food gallery, flat plate drawing | `public/js/landing/hero-demo.js`, `demo-meals.js` (pure, tested), `typewriter.js`, `tour.js`, `look-demo.js`, `look-presets.js`, `food-gallery.js`, `flat-plate.js` |
 | Remembers your theme and colours so the home page and the app match | `public/js/appearance.js` |
 | Moving between screens: arrow keys, swipes, slide transitions, Back button | `public/js/nav.js` |
