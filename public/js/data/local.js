@@ -1,7 +1,7 @@
 import {
-  buildCalendar, buildPlate, checkWindow, foodDto, makeFood, makeMeal, makeMealSpan, mealDto, sortFoods, sortMeals, sumMacros,
+  buildCalendar, buildPlate, checkWindow, foodDto, makeFood, makeMeal, makeMealSpan, mealDto, mealToFoods, sortFoods, sortMeals, sumMacros,
 } from './records.js';
-import { DataError, loadSettings, parseSettings } from './settings.js';
+import { DataError, isObject, loadSettings, parseSettings } from './settings.js';
 
 // The app's data API. It answers exactly the questions the server used to answer (today's plate,
 // the calendar, a day, settings...) from this device's own store, in the same shapes, so the
@@ -66,6 +66,16 @@ export const local = {
   async deleteMeal(id) {
     if (!(await open().deleteMeal(String(id)))) throw new DataError('Not found.', 404);
     return { ok: true };
+  },
+
+  /** "I ate this": the planned meal becomes logged foods (at `eatenAt`, scaled to the `calories` really eaten) and the plan is removed. */
+  async eatMeal(id, body) {
+    const s = open();
+    const meal = await s.getMeal(String(id));
+    if (!meal) throw new DataError('That planned meal is gone.', 404);
+    const foods = mealToFoods(meal, isObject(body) ? body : {});
+    if (!(await s.completeMeal(meal.id, foods))) throw new DataError('That planned meal is gone.', 404);
+    return { foods: foods.map(foodDto) };
   },
 
   async settings() {

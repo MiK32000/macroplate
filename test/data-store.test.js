@@ -37,6 +37,21 @@ function storeSuite(label, open) {
       await s.close();
     });
 
+    test('a planned meal is found by id; completing it adds its foods and removes the plan in one step', async () => {
+      const s = await open(accountId());
+      await s.putMeals([meal('m1', 1000), meal('m2', 2000)]);
+      assert.equal((await s.getMeal('m1')).name, 'Meal m1');
+      assert.equal(await s.getMeal('nope'), undefined);
+      assert.equal(await s.completeMeal('m1', [food('f1', 900), food('f2', 900)]), true);
+      assert.equal(await s.getMeal('m1'), undefined);
+      assert.deepEqual((await s.allFoods()).map((f) => f.id).sort(), ['f1', 'f2']);
+      assert.deepEqual((await s.allMeals()).map((m) => m.id), ['m2']);
+      // A plan that is already gone changes nothing (no foods are added for it).
+      assert.equal(await s.completeMeal('m1', [food('f3', 900)]), false);
+      assert.equal((await s.allFoods()).length, 2);
+      await s.close();
+    });
+
     test('deleting a food reports whether it existed', async () => {
       const s = await open(accountId());
       await s.putFood(food('x', 1));
@@ -167,6 +182,29 @@ describe('the data API the screens use', () => {
     assert.equal((await local.plate(start, end)).mode, 'eaten');
     await local.deleteMeal(planned.next.id);
     await assert.rejects(local.deleteMeal(planned.next.id), (e) => e.status === 404);
+  });
+
+  test('"I ate this": a planned meal becomes eaten food (scaled to the calories eaten) and leaves the plan', async () => {
+    await fresh();
+    const now = Date.now();
+    const [start, end] = dayOf(now);
+    const { meal: planned } = await local.addMeal({ name: 'Dinner', scheduledAt: now + 2 * 3600_000, items: [chicken] });
+
+    // A bad time changes nothing: the meal is still planned.
+    await assert.rejects(local.eatMeal(planned.id, { eatenAt: now + DAY }), /in the future/);
+    assert.equal((await local.plate(start, end)).mode, 'planned');
+
+    const { foods } = await local.eatMeal(planned.id, { eatenAt: now - 60_000, calories: 124 }); // half of 248
+    assert.equal(foods.length, 1);
+    assert.equal(foods[0].calories, 124);
+    assert.equal(foods[0].grams, 75);
+    const plate = await local.plate(start, end);
+    assert.equal(plate.mode, 'eaten');
+    assert.equal(plate.totals.calories, 124);
+    assert.equal(plate.upcoming.length, 0);
+
+    await assert.rejects(local.eatMeal(planned.id, { eatenAt: now }), (e) => e.status === 404);
+    await assert.rejects(local.eatMeal('nope', { eatenAt: now }), (e) => e.status === 404);
   });
 
   test('settings and name persist, and bad input is refused with a clear message', async () => {

@@ -11,6 +11,9 @@ import {
   defaultAmount, describeAmount, formatCount, optionText, presetPortions,
 } from './portions.js';
 import { DEFAULT_SETTINGS, emit, on, state } from './state.js';
+import {
+  canFullscreen, isInstalled, isTouchDevice, setFullscreen, wantsFullscreen,
+} from './touch-lock.js';
 import { openTransfer } from './transfer-view.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -137,6 +140,19 @@ function lookPreview() {
   paint();
   preview.repaint = paint;
   return preview;
+}
+
+/**
+ * Phones and tablets only: how to get the browser's address bar out of the way. A browser lets a page ask for
+ * full screen (Android does; iPhone does not), and an app added to the home screen has no address bar at all.
+ */
+function browserBarRow() {
+  if (!isTouchDevice() || isInstalled()) return null;
+  if (canFullscreen()) {
+    return toggle('Full screen', 'Hides the browser’s address bar while you use MacroPlate. It starts with your first tap each visit.',
+      wantsFullscreen(), setFullscreen);
+  }
+  return h('p', { class: 'field-hint', text: 'To hide the browser’s address bar, tap Share, then Add to Home Screen. MacroPlate then opens full screen, like an app.' });
 }
 
 function servingRows() {
@@ -331,7 +347,8 @@ export function renderSettings() {
         segmented('Swipe direction', [{ id: 'drag', label: 'Drag the page' }, { id: 'keys', label: 'Match arrow keys' }], s.swipeMode, (swipeMode) => change({ swipeMode })),
         h('p', { class: 'field-hint', text: 'Drag the page: swipe left to reach the Calendar and swipe up for the plate totals, like pulling the page along. Match arrow keys: swipe the way the arrow points (swipe left = left arrow = Settings).' })),
       h('div', { class: 'setting' }, h('span', { class: 'field-label', text: 'Calendar week starts on' }),
-        segmented('Week start', [{ id: 0, label: 'Sunday' }, { id: 1, label: 'Monday' }], s.weekStart, (weekStart) => change({ weekStart })))),
+        segmented('Week start', [{ id: 0, label: 'Sunday' }, { id: 1, label: 'Monday' }], s.weekStart, (weekStart) => change({ weekStart }))),
+      browserBarRow()),
 
     dataCard(),
 

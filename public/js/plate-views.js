@@ -1,12 +1,15 @@
 import { api } from './api.js';
 import { clear, h } from './dom.js';
+import { openEat } from './eat-view.js';
 import {
-  amountLabel, colorOf, energySplit, kcal, num, plural, timeLabel, toast, whenLabel,
+  amountLabel, colorOf, energySplit, isTodaysMeal, kcal, num, plural, timeLabel, toast, whenLabel,
 } from './format.js';
 import { nav } from './nav.js';
 import { NUTRIENTS, formatAmount, percentDV, sumMicros } from './nutrients.js';
 import { ring } from './ring.js';
-import { emit, plateItems, state } from './state.js';
+import {
+  emit, plateItems, plateView, state,
+} from './state.js';
 
 // Two screens that explain what is on the plate:
 //   items  (up arrow)   - one food at a time, left/right arrows step through them
@@ -102,15 +105,16 @@ export function renderItems({ animate = null } = {}) {
 
   index = Math.min(Math.max(index, 0), items.length - 1);
   const item = items[index];
-  const planned = d.mode === 'planned';
-  const plateCalories = planned ? d.next.totals.calories : d.totals.calories;
+  const view = plateView();
+  const planned = view.mode === 'planned';
+  const plateCalories = view.totals.calories;
   const split = energySplit(item);
   const share = plateCalories ? item.calories / plateCalories : 0;
 
   $('#items-count').textContent = `Item ${index + 1} of ${items.length}`;
   $('#items-title').textContent = item.name;
   $('#items-sub').textContent = planned
-    ? `${amountLabel(item)} · planned for ${whenLabel(d.next.scheduledAt)}`
+    ? `${amountLabel(item)} · planned for ${whenLabel(view.meal.scheduledAt)}`
     : `${amountLabel(item)} · eaten at ${timeLabel(item.eatenAt)}`;
 
   clear(body).append(
@@ -260,19 +264,27 @@ export function renderTotals() {
   const tabs = totalsTabs();
   tabs.hidden = true;
   if (!d) return;
-  const planned = d.mode === 'planned';
-  const totals = planned ? d.next.totals : d.totals;
-  const list = planned ? d.next.items : d.eaten;
+  const view = plateView();
+  const planned = view.mode === 'planned';
+  const { totals, items: list } = view;
   const limit = state.settings.calorieLimit;
   const split = energySplit(totals);
   const left = limit - totals.calories;
 
-  $('#totals-title').textContent = planned ? `${d.next.name}: planned totals` : 'Plate totals';
-  $('#totals-sub').textContent = d.mode === 'empty'
+  $('#totals-title').textContent = planned ? `${view.meal.name}: planned totals` : 'Plate totals';
+  $('#totals-sub').textContent = view.mode === 'empty'
     ? 'Nothing on the plate yet'
     : planned
-      ? `${plural(list.length, 'item')} · ${whenLabel(d.next.scheduledAt)}`
+      ? `${plural(list.length, 'item')} · ${whenLabel(view.meal.scheduledAt)}`
       : `${plural(list.length, 'item')} eaten today`;
+
+  // A meal planned for today can be confirmed as eaten from here: the see-through plate turns solid.
+  if (planned && isTodaysMeal(view.meal)) {
+    body.append(h('button', {
+      type: 'button', class: 'btn btn-primary eat-btn', text: 'Confirm eaten', onclick: () => openEat(view.meal),
+      title: 'Set the time and calories, and the plate turns solid',
+    }));
+  }
 
   const status = left >= 0
     ? h('p', { class: 'limit ok', text: `${num(left)} kcal left of ${num(limit)}` })
@@ -328,9 +340,7 @@ export function initPlateViews() {
   nav.register('totals', {
     onArrow(dir) {
       if (dir !== 'left' && dir !== 'right') return false;
-      const d = state.data;
-      const list = d?.mode === 'planned' ? d.next.items : d?.eaten;
-      if (!list?.length) return false; // no tabs to switch between on an empty plate
+      if (!plateView().items.length) return false; // no tabs to switch between on an empty plate
       setTotalsTab(dir === 'left' ? 'foods' : 'micros');
       return true;
     },

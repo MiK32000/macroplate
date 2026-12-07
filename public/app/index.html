@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="is-app">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -51,6 +51,7 @@
           <span id="hero-badge" class="badge" data-mode="empty"></span>
           <h1 id="hero-title" data-focus tabindex="-1"></h1>
           <p id="hero-sub" class="hero-sub" aria-live="polite"></p>
+          <button id="hero-clear" class="btn-link hero-clear" type="button" hidden>Back to today&rsquo;s plate</button>
         </div>
 
         <button class="nav-hint at-left" type="button" data-go="settings" aria-label="Settings (left arrow)">
@@ -194,6 +195,17 @@
         <button class="tab" type="button" role="tab" data-tab="plan" aria-selected="false">Plan a meal</button>
       </div>
       <div id="sheet-body"></div>
+    </div>
+  </dialog>
+
+  <!-- ============================ Confirm a planned meal as eaten ============================ -->
+  <dialog id="eat" aria-labelledby="eat-title">
+    <div class="sheet-inner">
+      <div class="sheet-head">
+        <h2 id="eat-title">Confirm eaten</h2>
+        <button id="eat-close" class="icon-btn" type="button" aria-label="Close">×</button>
+      </div>
+      <div id="eat-body"></div>
     </div>
   </dialog>
 

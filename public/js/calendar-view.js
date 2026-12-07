@@ -277,11 +277,19 @@ function renderDetail() {
   box.append(h('h3', { class: 'sub-title', text: 'Planned' }));
   if (!planned.length) box.append(h('p', { class: 'hint', text: 'No meals planned for this day.' }));
   else {
+    box.append(h('p', { class: 'hint', text: 'Tap a meal to see it on your plate.' }));
+    // The whole row (not the remove button) opens the meal on the plate, see-through.
     box.append(h('ul', { class: 'list' }, planned.map((meal) => h('li', { class: 'row compact' },
+      h('button', {
+        type: 'button', class: 'row-open', title: 'Show on the plate',
+        'aria-label': `Show ${meal.name} on the plate`,
+        onclick: () => emit('preview-meal', meal),
+      },
       h('span', { class: 'dot ring', style: { '--dot': colorOf(meal.items[0]) } }),
       h('div', { class: 'row-main' }, h('strong', { text: meal.name }),
         h('span', { class: 'row-sub', text: `${timeLabel(meal.scheduledAt)} · ${meal.items.map((i) => i.name).join(', ')}` })),
       h('span', { class: 'row-kcal', text: kcal(meal.totals.calories) }),
+      h('span', { class: 'row-go', 'aria-hidden': 'true', text: '›' })),
       h('button', {
         type: 'button', class: 'icon-btn', 'aria-label': `Remove ${meal.name}`, title: 'Remove',
         onclick: async () => { try { await api.deleteMeal(meal.id); emit('mutated'); } catch (err) { toast(err.message, true); } },

@@ -79,6 +79,17 @@ describe('pages', () => {
     assert.ok(!html.includes('id="form-login"'));
   });
 
+  test('on a phone the app does not zoom on a double tap or reload when pulled down, and can confirm a planned meal', async () => {
+    const html = await (await fetch(`${base}/app/`)).text();
+    assert.match(html, /<html[^>]*class="is-app"/);
+    assert.match(html, /<dialog id="eat"/);
+    assert.match(html, /id="hero-clear"/);
+    assert.ok(!/class="is-app"/.test(await (await fetch(`${base}/`)).text()), 'only the app is locked down; the home page scrolls normally');
+    const css = read(path.join(PUBLIC, 'css', 'styles.css'));
+    assert.match(css, /\*\s*\{\s*touch-action:\s*manipulation/);
+    assert.match(css, /html\.is-app,\s*html\.is-app body\s*\{\s*overscroll-behavior:\s*none/);
+  });
+
   test('the installed app starts on /app/', () => {
     const manifest = JSON.parse(read(path.join(PUBLIC, 'manifest.webmanifest')));
     assert.equal(manifest.start_url, '/app/');

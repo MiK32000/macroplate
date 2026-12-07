@@ -47,6 +47,7 @@ export const api = {
   addMeal: (body) => local.addMeal(body),
   addMealSpan: (body) => local.addMealSpan(body),
   deleteMeal: (id) => local.deleteMeal(id),
+  eatMeal: (id, body) => local.eatMeal(id, body),
   settings: () => local.settings(),
   saveSettings: (body) => local.saveSettings(body),
   calendar: (start, end, tz) => local.calendar(start, end, tz),

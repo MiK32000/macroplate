@@ -131,6 +131,40 @@ export function makeMealSpan(body, now = Date.now()) {
   return times.map((scheduledAt) => ({ id: newId(), name, scheduledAt, items, createdAt: now }));
 }
 
+/** One planned food as it would be if `factor` times as much were eaten (a portion like "2 slices" no longer applies). */
+function scaleFood(item, factor) {
+  const { portion, micros, ...rest } = item;
+  return {
+    ...rest,
+    grams: Math.max(1, rest.grams * factor),
+    calories: rest.calories * factor,
+    protein: rest.protein * factor,
+    carbs: rest.carbs * factor,
+    fat: rest.fat * factor,
+    ...(micros ? { micros: Object.fromEntries(Object.entries(micros).map(([key, value]) => [key, value * factor])) } : {}),
+  };
+}
+
+/**
+ * Turns a planned meal into logged foods, eaten at `eatenAt`. `calories` is how much was really eaten:
+ * when it differs from the plan, every food (its grams, macros and vitamins) is scaled in proportion.
+ */
+export function mealToFoods(meal, { eatenAt, calories } = {}, now = Date.now()) {
+  if (!isObject(meal) || !Array.isArray(meal.items) || !meal.items.length) throw bad('That meal has no foods.');
+  const time = timestamp(eatenAt, 'Time');
+  if (time > now + 10 * 60_000) throw bad('That time is in the future. Pick when you actually ate it.');
+  if (time < now - 366 * DAY_MS) throw bad('That time is too far in the past.');
+  let factor = 1;
+  if (calories !== undefined && calories !== null && calories !== '') {
+    const eaten = number(calories, 'Calories eaten', { min: 1, max: 100_000 });
+    const planned = sumMacros(meal.items).calories;
+    if (planned > 0) factor = eaten / planned;
+  }
+  return meal.items.map((item) => ({
+    id: newId(), ...parseFood(factor === 1 ? item : scaleFood(item, factor)), eatenAt: time, createdAt: now,
+  }));
+}
+
 /** Rebuilds a stored food from untrusted data (an imported backup). Throws if it is not valid. */
 export function normalizeFoodRecord(raw) {
   if (!isObject(raw)) throw bad('Invalid food.');

@@ -63,8 +63,18 @@ function idbStore(db, accountId, factory, Range) {
     allFoods: async () => sortFoods(await all(FOODS)),
     allMeals: async () => sortMeals(await all(MEALS)),
 
+    getMeal: (id) => run(db, [MEALS], 'readonly', (t) => asPromise(t.objectStore(MEALS).get(id))),
+
     putFood: (record) => run(db, [FOODS], 'readwrite', (t) => asPromise(t.objectStore(FOODS).put(record))),
     putMeals: (records) => run(db, [MEALS], 'readwrite', (t) => { for (const r of records) t.objectStore(MEALS).put(r); }),
+    /** Marks a planned meal as eaten: the foods are added and the plan removed in one step, or neither happens. */
+    completeMeal: (id, foods) => run(db, [FOODS, MEALS], 'readwrite', async (t) => {
+      const meals = t.objectStore(MEALS);
+      if (!(await asPromise(meals.getKey(id)))) return false;
+      for (const f of foods) t.objectStore(FOODS).put(f);
+      meals.delete(id);
+      return true;
+    }),
     deleteFood: (id) => run(db, [FOODS], 'readwrite', async (t) => {
       const os = t.objectStore(FOODS);
       if (!(await asPromise(os.getKey(id)))) return false;
@@ -138,8 +148,16 @@ function memoryStore(accountId) {
     allFoods: async () => sortFoods([...foods.values()]).map(copy),
     allMeals: async () => sortMeals([...meals.values()]).map(copy),
 
+    getMeal: async (id) => (meals.has(id) ? copy(meals.get(id)) : undefined),
+
     putFood: async (record) => { foods.set(record.id, copy(record)); },
     putMeals: async (records) => { for (const r of records) meals.set(r.id, copy(r)); },
+    completeMeal: async (id, newFoods) => {
+      if (!meals.has(id)) return false;
+      for (const f of newFoods) foods.set(f.id, copy(f));
+      meals.delete(id);
+      return true;
+    },
     deleteFood: async (id) => foods.delete(id),
     deleteMeal: async (id) => meals.delete(id),
 

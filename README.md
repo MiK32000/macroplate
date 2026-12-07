@@ -54,6 +54,18 @@ Everything is one page. Home is in the middle and the other screens sit around i
 - The browser's Back button returns home from any screen.
 - Item macros and Plate totals always open at the top (calories and macros first), and each food on the Item macros screen starts at the top of its card, even if you had scrolled the vitamin list down before. The first food is shown every time you open Item macros.
 
+## Planned meals on the plate, and confirming them
+
+- **See a plan on the plate.** In the Calendar, pick a day and tap a meal under **Planned**: the app goes back to the home screen and shows that meal on the plate, **see-through**, with "Planned meal" above it. **Back to today's plate** under the title returns to what you ate. Item macros and Plate totals describe the planned meal while it is shown.
+- **Confirm you ate it.** If the planned meal is for today, Plate totals has a **Confirm eaten** button at the top, above the protein / carbs / fat. It asks for the **time eaten** (now, unless you change it; a time that has not happened yet is refused) and the **calories eaten**. Leave the calories alone for the whole meal, or type fewer (or more) and every food, with its macros and vitamins, is scaled in proportion (the box shows the share and the protein, carbs and fat that go with it).
+- **Then it turns solid.** Confirming adds the foods to today's plate at that time and removes the plan, in one step (both happen or neither does). The see-through meal becomes solid food, counted in today's calories and ring. Meals planned for other days can be looked at but not confirmed.
+
+## On a phone
+
+- **A double tap never zooms in** (`touch-action: manipulation`; pinching still works, which the calendar uses to zoom between week, month and year).
+- **Pulling down never reloads the page.** `overscroll-behavior: none` on the app page, plus a small guard (`public/js/touch-lock.js`) for browsers that ignore it; it steps aside whenever a list or panel can be scrolled back up, so ordinary scrolling is untouched. Only the app page is locked: the home page scrolls and refreshes like any website.
+- **Hiding the browser's address bar.** A web page cannot hide it by itself, but there are two ways. An app added to the home screen ("Add to Home Screen" or "Install") opens with no address bar at all. On phones whose browser allows it (Android), **Settings > Navigation > Full screen** hides it while you use MacroPlate; it takes effect on your first tap each visit, and is remembered on that device only. iPhone Safari has no such option, so Settings shows the Add to Home Screen tip there instead.
+
 ## Serving sizes
 
 Amounts are counted the way people measure them, not in grams: **How many** next to **Portion**.
@@ -205,7 +217,9 @@ Any host that runs Node 22.13+ works: run `npm ci` then `npm start`, set `HOST=0
 | Hashing helpers, rate limiter | `server/security.js` |
 | Database layer (accounts and sessions only; SQLite or Postgres) | `server/db.js` |
 | One-time move of older server-side data onto the device | `server/routes/legacy.js` |
-| On-device data: IndexedDB store, food/meal rules, plate and calendar totals, settings | `public/js/data/store.js`, `records.js`, `local.js`, `settings.js` |
+| On-device data: IndexedDB store, food/meal rules, plate and calendar totals, settings; turning a planned meal into eaten food (`mealToFoods`, tested; `completeMeal` does it in one step) | `public/js/data/store.js`, `records.js`, `local.js`, `settings.js` |
+| "Confirm eaten" pop-up (time and calories) behind the Totals button | `public/js/eat-view.js` |
+| Phone behaviour: no double-tap zoom, no pull-down reload, optional full screen | `public/js/touch-lock.js`, `public/css/styles.css` |
 | Encrypted backup file (create, read, validate, merge) | `public/js/data/backup.js` |
 | Send / Receive dialog for moving data between devices | `public/js/transfer-view.js` |
 | App page (`/app/`) markup and styles | `public/app/index.html`, `public/css/styles.css` |
@@ -219,7 +233,7 @@ Any host that runs Node 22.13+ works: run `npm ci` then `npm start`, set `HOST=0
 | Quick looks (the five presets) used by Settings and the home page | `public/js/look-presets.js` (pure, tested) |
 | Remembers your theme and colours so the home page and the app match | `public/js/appearance.js` |
 | Moving between screens: arrow keys, swipes, slide transitions, Back button | `public/js/nav.js` |
-| Item macros and plate totals screens | `public/js/plate-views.js` |
+| Item macros and plate totals screens (and which meal the plate shows: `plateView()` in `public/js/state.js`) | `public/js/plate-views.js` |
 | Settings screen | `public/js/settings-view.js`, `public/js/appearance.js` |
 | Calendar screen (month / week / year, rings) | `public/js/calendar-view.js`, `public/js/ring.js` |
 | Add food / plan meal sheet (default servings, repeat over days) | `public/js/sheet.js` |

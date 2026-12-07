@@ -1,7 +1,7 @@
 import { api } from './api.js';
 import { h } from './dom.js';
 import {
-  kcal, plural, startOfDay, toast, untilLabel, whenLabel,
+  addDays, isTodaysMeal, kcal, plural, startOfDay, toast, untilLabel, whenLabel,
 } from './format.js';
 import { enterCalendar, initCalendar } from './calendar-view.js';
 import { nav } from './nav.js';
@@ -14,15 +14,18 @@ import { openStore } from './data/store.js';
 import { applyRememberedLook } from './appearance.js';
 import { applySettings, renderSettings } from './settings-view.js';
 import { initSheet } from './sheet.js';
+import { initEat } from './eat-view.js';
 import { initTransfer } from './transfer-view.js';
+import { lockTouch } from './touch-lock.js';
 import { initVoice } from './voice-view.js';
 import {
-  DEFAULT_SETTINGS, emit, on, plateItems, state,
+  DEFAULT_SETTINGS, emit, on, plateItems, plateView, state,
 } from './state.js';
 
 const $ = (selector) => document.querySelector(selector);
 
 applyRememberedLook();
+lockTouch(); // no double-tap zoom, no pull-down-to-reload
 
 /* ---------------------------------------------------------------- app shell */
 // Signing in and creating an account are a pop-up on the home page (see landing/auth-dialog.js).
@@ -98,6 +101,7 @@ async function leaveApp() {
   state.scene?.dispose();
   state.scene = null;
   state.data = null;
+  state.preview = null;
   state.user = null;
   await local.store?.close();
   local.use(null);
@@ -194,6 +198,7 @@ async function refresh() {
     toast(err.message, true);
     return;
   }
+  await revalidatePreview();
   render();
 
   // Re-evaluate when the planned meal's time passes or the day rolls over, whichever is first.
@@ -208,29 +213,59 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden && !$('#app-view').hidden) refresh();
 });
 setInterval(() => {
-  if (state.data?.mode === 'planned' && !$('#app-view').hidden) renderHero();
+  if (plateView().mode === 'planned' && !$('#app-view').hidden) renderHero();
 }, 30_000);
+
+/* ------------------------------------------------- a planned meal on the plate */
+
+/** The meal picked in the calendar may have been eaten, changed or removed since: look it up again. */
+async function revalidatePreview() {
+  const picked = state.preview;
+  if (!picked) return;
+  try {
+    const day = startOfDay(new Date(picked.scheduledAt));
+    const { planned } = await api.day(day.getTime(), addDays(day, 1).getTime());
+    state.preview = planned.find((meal) => meal.id === picked.id) ?? null;
+  } catch { /* keep showing what we have; the next refresh tries again */ }
+}
+
+/** Shows a planned meal on the plate, see-through (picked in the calendar), or goes back to today's plate (null). */
+function previewMeal(meal) {
+  state.preview = meal;
+  if (meal) nav.go('home'); // from the calendar: slide back to the plate, which is un-paused as it starts
+  render();
+  if (meal) $('#nav-status').textContent = `${meal.name} shown on the plate, see-through`;
+}
+on('preview-meal', previewMeal);
+$('#hero-clear').addEventListener('click', () => previewMeal(null));
 
 /* -------------------------------------------------------------------- home */
 
 function renderHero() {
   const d = state.data;
   if (!d) return;
+  const view = plateView();
   const badge = $('#hero-badge');
   const title = $('#hero-title');
   const sub = $('#hero-sub');
-  badge.dataset.mode = d.mode;
+  badge.dataset.mode = view.mode;
+  $('#hero-clear').hidden = !view.previewed;
 
-  if (d.mode === 'eaten') {
+  if (view.mode === 'eaten') {
     badge.textContent = 'Eaten today';
     title.textContent = 'Today on your plate';
     const hidden = d.eaten.length > 9 ? ' · showing the latest 9' : '';
     sub.textContent = `${plural(d.eaten.length, 'item')} · ${kcal(d.totals.calories)} so far${hidden}`;
-  } else if (d.mode === 'planned') {
-    const isToday = new Date(d.next.scheduledAt) < new Date(startOfDay(new Date()).getTime() + 86_400_000);
-    badge.textContent = 'Up next';
-    title.textContent = d.next.name;
-    sub.textContent = `${whenLabel(d.next.scheduledAt)}${isToday ? ` (${untilLabel(d.next.scheduledAt)})` : ''} · nothing eaten yet today`;
+  } else if (view.mode === 'planned') {
+    const meal = view.meal;
+    const today = isTodaysMeal(meal);
+    const soon = today && meal.scheduledAt > Date.now();
+    const when = `${whenLabel(meal.scheduledAt)}${soon ? ` (${untilLabel(meal.scheduledAt)})` : ''}`;
+    badge.textContent = view.previewed ? 'Planned meal' : 'Up next';
+    title.textContent = meal.name;
+    sub.textContent = view.previewed
+      ? `${when} · not eaten yet${today ? '. Open Totals to confirm it.' : ''}`
+      : `${when} · nothing eaten yet today`;
   } else {
     badge.textContent = 'Nothing yet';
     title.textContent = 'Your plate is empty';
@@ -241,7 +276,7 @@ function renderHero() {
 function render() {
   const items = plateItems();
   renderHero();
-  state.scene?.setItems(items, { ghost: state.data.mode === 'planned' });
+  state.scene?.setItems(items, { ghost: plateView().mode === 'planned' });
   if (nav.current === 'items') { renderItems(); state.scene?.focusItem(currentItemIndex()); }
   if (nav.current === 'totals') renderTotals();
   $('#plate-canvas').setAttribute('aria-label', items.length
@@ -320,6 +355,7 @@ nav.init({
 });
 
 initPlateViews();
+initEat();
 initSheet();
 initVoice();
 initTransfer();

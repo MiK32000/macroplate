@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
-  CATEGORIES, buildCalendar, buildPlate, makeFood, makeMeal, makeMealSpan, newId, normalizeFoodRecord, normalizeMealRecord, parseFood,
+  CATEGORIES, buildCalendar, buildPlate, makeFood, makeMeal, makeMealSpan, mealToFoods, newId, normalizeFoodRecord, normalizeMealRecord, parseFood, sumMacros,
 } from '../public/js/data/records.js';
 import { CATEGORY_META } from '../public/js/foods.js';
 import { DEFAULT_SETTINGS, DataError, loadSettings, parseSettings } from '../public/js/data/settings.js';
@@ -66,6 +66,51 @@ describe('planned meals', () => {
     assert.throws(() => makeMealSpan({ name: 'x', items, times: [] }, NOW), /at least one day/);
     assert.throws(() => makeMealSpan({ name: 'x', items, times: [NOW - 3 * DAY] }, NOW), /future/);
     assert.throws(() => makeMealSpan({ name: 'x', items, times: Array.from({ length: 201 }, (_, i) => NOW + DAY + i) }, NOW), /at most 200/);
+  });
+});
+
+describe('confirming a planned meal as eaten', () => {
+  const rice = { name: 'Rice', category: 'rice', grams: 200, calories: 260, protein: 5, carbs: 56, fat: 0.5 };
+  const meal = {
+    id: 'm1', name: 'Dinner', scheduledAt: NOW + 3600_000,
+    items: [{ ...chicken, portion: '1 breast', micros: { vitC: 10 } }, rice],
+  }; // 508 kcal planned
+  const eatenAt = NOW - 5 * 60_000;
+
+  test('all of it: every food is kept exactly, at the time given, each with its own id', () => {
+    const foods = mealToFoods(meal, { eatenAt }, NOW);
+    assert.equal(foods.length, 2);
+    assert.deepEqual(foods.map((f) => f.eatenAt), [eatenAt, eatenAt]);
+    assert.deepEqual(foods.map((f) => f.createdAt), [NOW, NOW]);
+    assert.notEqual(foods[0].id, foods[1].id);
+    assert.equal(foods[0].portion, '1 breast');
+    assert.deepEqual(foods[0].micros, { vitC: 10 });
+    assert.deepEqual(sumMacros(foods), sumMacros(meal.items));
+  });
+
+  test('part of it: every food, its macros and its vitamins are scaled in proportion', () => {
+    const foods = mealToFoods(meal, { eatenAt, calories: 254 }, NOW); // half of 508
+    assert.equal(foods[0].grams, 75);
+    assert.equal(foods[0].calories, 124);
+    assert.equal(foods[0].protein, 23.3);
+    assert.deepEqual(foods[0].micros, { vitC: 5 });
+    assert.equal(foods[0].portion, undefined, '"1 breast" is no longer true');
+    assert.equal(foods[1].grams, 100);
+    assert.equal(sumMacros(foods).calories, 254);
+  });
+
+  test('more than planned scales up, and a tiny share never leaves less than 1 g', () => {
+    assert.equal(sumMacros(mealToFoods(meal, { eatenAt, calories: 1016 }, NOW)).calories, 1016);
+    assert.equal(mealToFoods(meal, { eatenAt, calories: 1 }, NOW)[1].grams, 1);
+  });
+
+  test('refuses a time that has not happened yet, a missing time, no calories and an empty meal', () => {
+    assert.throws(() => mealToFoods(meal, { eatenAt: NOW + DAY }, NOW), /in the future/);
+    assert.throws(() => mealToFoods(meal, {}, NOW), /not a valid time/);
+    assert.throws(() => mealToFoods(meal, { eatenAt, calories: 0 }, NOW), /Calories eaten/);
+    assert.throws(() => mealToFoods(meal, { eatenAt, calories: 'lots' }, NOW), /Calories eaten must be a number/);
+    assert.throws(() => mealToFoods({ ...meal, items: [] }, { eatenAt }, NOW), /no foods/);
+    assert.equal(mealToFoods(meal, { eatenAt: NOW + 120_000 }, NOW).length, 2, 'a minute or two ahead is fine');
   });
 });
 

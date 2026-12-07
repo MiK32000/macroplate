@@ -7,6 +7,10 @@ export const dayKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(
 export const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 export const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 export const sameDay = (a, b) => dayKey(a) === dayKey(b);
+/** Is this planned meal for the current day? (Those can be confirmed as eaten.) */
+export const isTodaysMeal = (meal) => sameDay(new Date(meal.scheduledAt), new Date());
+/** The time of day as "HH:MM", the format of a time input. */
+export const toTimeInput = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 export const timeLabel = (ts) => new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 export const num = (n) => Math.round(n).toLocaleString();
 export const kcal = (n) => `${num(n)} kcal`;
