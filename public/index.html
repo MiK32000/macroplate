@@ -228,8 +228,8 @@
               <h3>On the server</h3>
             </div>
             <ul class="flow-rows">
-              <li><span>Email</span><code id="hash-email">7f3a9c21d0b4e8…</code><small>one-way hash</small></li>
-              <li><span>Password</span><code>$2b$12$Qx7…</code><small>bcrypt hash</small></li>
+              <li><span>Email</span><code id="hash-email">7f3a9c21d0b4e8…</code><small>encrypted</small></li>
+              <li><span>Password</span><code>c41e8b02d7f9a3…</code><small>encrypted</small></li>
               <li><span>Account</span><code>random id</code><small>no name, no meals</small></li>
             </ul>
             <p class="flow-note none"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.600 5.600l12.800 12.800"/></svg> Zero meals. Zero plans.</p>
@@ -307,7 +307,7 @@
         <details class="fine">
           <summary>The honest fine print</summary>
           <ul>
-            <li><strong>What the server keeps:</strong> a one-way hash of your email, a bcrypt hash of your password, a random account id and your sign-in session. Nothing about what you eat.</li>
+            <li><strong>What the server keeps:</strong> your email and password (both encrypted), a random account id and your sign-in session. Nothing about what you eat.</li>
             <li><strong>Restaurant lookup</strong> sends only the words you searched for to the USDA food database, through our server.</li>
             <li><strong>Voice:</strong> your browser&rsquo;s own speech service listens (for example Google in Chrome, Apple in Safari), not MacroPlate. You can always type instead.</li>
             <li><strong>Like any website,</strong> our host can see your IP address and which pages are requested.</li>
@@ -392,7 +392,7 @@
         <p class="qr-link" id="qr-link"></p>
       </div>
 
-      <p class="fineprint" id="auth-fine">Online, only a one-way hash of your email and password is kept. Your meals, plans and name stay on your own device.</p>
+      <p class="fineprint" id="auth-fine">Online, only your email and password are kept, and both are encrypted. Your meals, plans and name stay on your own device.</p>
     </div>
   </dialog>
 </body>

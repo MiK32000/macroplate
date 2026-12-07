@@ -18,7 +18,7 @@ const TEXT = {
   register: { title: 'Create your account', tagline: 'It takes under a minute. Your meals stay on your device.' },
   qr: { title: 'Open it on your phone', tagline: 'Point your phone’s camera at the code, or type the address.' },
 };
-const FINE_ACCOUNT = 'Online, only a one-way hash of your email and password is kept. Your meals, plans and name stay on your own device.';
+const FINE_ACCOUNT = 'Online, only your email and password are kept, and both are encrypted. Your meals, plans and name stay on your own device.';
 const FINE_QR = 'The code holds only this page’s address. Nothing about you is in it.';
 const CLOSE_MS = 260;
 const SVG_NS = 'http://www.w3.org/2000/svg';

@@ -126,16 +126,16 @@ Without one the shared `DEMO_KEY` is used, which is limited to a handful of requ
 ## Where your data lives, and moving it between devices
 
 **Your meals, plans, settings and display name are stored only on the device you are using**, in the
-browser's own database (IndexedDB), one per account. The online database holds just a one-way hash
-of your email, a bcrypt hash of your password, a random account id and sign-in sessions. So a phone
+browser's own database (IndexedDB), one per account. The online database holds just your email
+and password (both encrypted), a random account id and sign-in sessions. So a phone
 and a laptop share the same login but each keeps its own data, and nothing about what you eat is ever
 sent to the server (the only requests are sign-in and the restaurant lookup, which sends the search words).
 
 To use the same data on a second device, move it yourself:
 
 1. On the device that has your data: **Settings > Your data > Send to another device**. Choose a passphrase
-   (8+ characters) and create the backup file. It is encrypted (AES-256-GCM, key from PBKDF2-SHA256 with
-   600,000 rounds), so it is safe to e-mail to yourself or keep in a cloud drive.
+   (8+ characters) and create the backup file. It is encrypted, so it is safe to e-mail to
+   yourself or keep in a cloud drive.
 2. Move the file across: the phone's Share button (AirDrop, Nearby Share, messages, mail), a USB stick, or any drive.
 3. On the other device sign in with the same email and password, then **Settings > Your data > Receive from another device**.
    Pick the file, enter the passphrase, and choose **Add to what is here** (safe, can be repeated: nothing is added twice)

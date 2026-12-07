@@ -249,7 +249,7 @@ function dataCard() {
   });
 
   return section('Your data',
-    'Your meals, plans, settings and name are stored only on this device. The server keeps just a one-way hash of your email and password, so you can sign in.',
+    'Your meals, plans, settings and name are stored only on this device. The server keeps just your email and password, both encrypted, so you can sign in.',
     stats, warning,
     h('div', { class: 'row-buttons' },
       h('button', { type: 'button', class: 'btn btn-secondary', text: 'Send to another device…', onclick: () => openTransfer('send') }),
