@@ -2,7 +2,9 @@
    Colors are tokens on :root. Dark mode follows the system ("auto") or the saved theme
    (data-theme on <html>); accent color and home background are chosen with data-accent / data-bg. */
 
-:root {
+/* `.look` is a small preview of a look inside another page (the home page's "make it yours" demo):
+   it carries its own data-theme / data-accent / data-bg and is styled by the same rules as :root. */
+:root, .look[data-theme="light"] {
   color-scheme: light dark;
 
   /* Surfaces and text (light) */
@@ -36,15 +38,17 @@
   --font: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
-:root[data-accent="blue"]   { --accent-l: #2f6fb5; --accent-soft-l: #dde9f7; --accent-d: #6db0ea; --accent-soft-d: #1d3247; --accent-ink-d: #06121f; }
-:root[data-accent="orange"] { --accent-l: #c2571a; --accent-soft-l: #fbe6d6; --accent-d: #f09a5b; --accent-soft-d: #3d2616; --accent-ink-d: #1f0d02; }
-:root[data-accent="purple"] { --accent-l: #7a4fb0; --accent-soft-l: #eadff6; --accent-d: #b794e6; --accent-soft-d: #2f2342; --accent-ink-d: #140b22; }
-:root[data-accent="pink"]   { --accent-l: #c2447a; --accent-soft-l: #f8dfe9; --accent-d: #f08ab5; --accent-soft-d: #40222f; --accent-ink-d: #240713; }
+.look[data-accent="green"]  { --accent-l: #2e7d5b; --accent-soft-l: #dcefe4; --accent-ink-l: #ffffff; --accent-d: #58c28f; --accent-soft-d: #1f3a2c; --accent-ink-d: #08170f; }
+:root[data-accent="blue"],   .look[data-accent="blue"]   { --accent-l: #2f6fb5; --accent-soft-l: #dde9f7; --accent-d: #6db0ea; --accent-soft-d: #1d3247; --accent-ink-d: #06121f; }
+:root[data-accent="orange"], .look[data-accent="orange"] { --accent-l: #c2571a; --accent-soft-l: #fbe6d6; --accent-d: #f09a5b; --accent-soft-d: #3d2616; --accent-ink-d: #1f0d02; }
+:root[data-accent="purple"], .look[data-accent="purple"] { --accent-l: #7a4fb0; --accent-soft-l: #eadff6; --accent-d: #b794e6; --accent-soft-d: #2f2342; --accent-ink-d: #140b22; }
+:root[data-accent="pink"],   .look[data-accent="pink"]   { --accent-l: #c2447a; --accent-soft-l: #f8dfe9; --accent-d: #f08ab5; --accent-soft-d: #40222f; --accent-ink-d: #240713; }
 
-:root[data-bg="sunrise"] { --hero-1-l: #fff0e0; --hero-2-l: #f6d5b8; --hero-1-d: #3a2a1f; --hero-2-d: #1c130d; }
-:root[data-bg="ocean"]   { --hero-1-l: #e6f1fb; --hero-2-l: #c5dcef; --hero-1-d: #1f2f3d; --hero-2-d: #0e1620; }
-:root[data-bg="meadow"]  { --hero-1-l: #eaf5e4; --hero-2-l: #cfe5c3; --hero-1-d: #22331f; --hero-2-d: #0f1a0e; }
-:root[data-bg="plain"]   { --hero-1-l: #f4f1ea; --hero-2-l: #f4f1ea; --hero-1-d: #121714; --hero-2-d: #121714; }
+.look[data-bg="soft"]    { --hero-1-l: #fffaf0; --hero-2-l: #ebe3d3; --hero-1-d: #2a362f; --hero-2-d: #161d19; }
+:root[data-bg="sunrise"], .look[data-bg="sunrise"] { --hero-1-l: #fff0e0; --hero-2-l: #f6d5b8; --hero-1-d: #3a2a1f; --hero-2-d: #1c130d; }
+:root[data-bg="ocean"],   .look[data-bg="ocean"]   { --hero-1-l: #e6f1fb; --hero-2-l: #c5dcef; --hero-1-d: #1f2f3d; --hero-2-d: #0e1620; }
+:root[data-bg="meadow"],  .look[data-bg="meadow"]  { --hero-1-l: #eaf5e4; --hero-2-l: #cfe5c3; --hero-1-d: #22331f; --hero-2-d: #0f1a0e; }
+:root[data-bg="plain"],   .look[data-bg="plain"]   { --hero-1-l: #f4f1ea; --hero-2-l: #f4f1ea; --hero-1-d: #121714; --hero-2-d: #121714; }
 
 /* Dark: when the system is dark and the user has not forced light ... */
 @media (prefers-color-scheme: dark) {
@@ -57,7 +61,7 @@
   }
 }
 /* ... or when the user chose dark. */
-:root[data-theme="dark"] {
+:root[data-theme="dark"], .look[data-theme="dark"] {
   color-scheme: dark;
   --bg: #121714; --surface: #1b231e; --surface-2: #232c26; --ink: #eef2ec; --muted: #9aa89f; --line: #2d3932;
   --warn-soft: #3b3115; --warn-ink: #f0c866; --danger: #ff8a7a; --p: #ff8a6b; --c: #f0bb4a; --f: #6db0ea;

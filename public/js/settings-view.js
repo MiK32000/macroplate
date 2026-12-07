@@ -1,4 +1,6 @@
-import { ACCENTS, BACKGROUNDS, PLATE_STYLES, THEMES } from './appearance.js';
+import {
+  ACCENTS, BACKGROUNDS, PLATE_STYLES, THEMES, rememberLook,
+} from './appearance.js';
 import { api } from './api.js';
 import { clear, h } from './dom.js';
 import { kcal, toast } from './format.js';
@@ -21,18 +23,7 @@ export function applySettings() {
   root.dataset.bg = s.background;
   $('#view-home').classList.toggle('no-hints', !s.hints);
   state.scene?.setAppearance({ plate: s.plate, spin: s.spin });
-  try {
-    localStorage.setItem('mp-look', JSON.stringify({ theme: s.theme, accent: s.accent }));
-  } catch { /* private mode: the look is simply re-applied from the server next time */ }
-}
-
-/** Restores the last theme/accent before sign-in so the sign-in screen does not flash the wrong colors. */
-export function applyRememberedLook() {
-  try {
-    const look = JSON.parse(localStorage.getItem('mp-look') ?? 'null');
-    if (look?.theme) document.documentElement.dataset.theme = look.theme;
-    if (look?.accent) document.documentElement.dataset.accent = look.accent;
-  } catch { /* ignore */ }
+  rememberLook({ theme: s.theme, accent: s.accent, background: s.background });
 }
 
 /* ------------------------------------------------------------------ saving */

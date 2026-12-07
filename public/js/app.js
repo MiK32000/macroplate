@@ -11,7 +11,8 @@ import {
 import { applySnapshot, sanitizeSnapshot } from './data/backup.js';
 import { local } from './data/local.js';
 import { openStore } from './data/store.js';
-import { applyRememberedLook, applySettings, renderSettings } from './settings-view.js';
+import { applyRememberedLook } from './appearance.js';
+import { applySettings, renderSettings } from './settings-view.js';
 import { initSheet } from './sheet.js';
 import { initTransfer } from './transfer-view.js';
 import { initVoice } from './voice-view.js';
@@ -23,59 +24,11 @@ const $ = (selector) => document.querySelector(selector);
 
 applyRememberedLook();
 
-/* -------------------------------------------------------------- auth screen */
-
-function showAuth() {
-  $('#app-view').hidden = true;
-  $('#auth-view').hidden = false;
-  document.title = 'MacroPlate';
-}
-
-function setAuthTab(which) {
-  const login = which === 'login';
-  $('#tab-login').setAttribute('aria-selected', String(login));
-  $('#tab-register').setAttribute('aria-selected', String(!login));
-  $('#form-login').hidden = !login;
-  $('#form-register').hidden = login;
-  for (const el of document.querySelectorAll('.form-error')) el.textContent = '';
-}
-$('#tab-login').addEventListener('click', () => setAuthTab('login'));
-$('#tab-register').addEventListener('click', () => setAuthTab('register'));
-
-for (const button of document.querySelectorAll('.pw-toggle')) {
-  button.addEventListener('click', () => {
-    const input = button.parentElement.querySelector('input');
-    const show = input.type === 'password';
-    input.type = show ? 'text' : 'password';
-    button.textContent = show ? 'Hide' : 'Show';
-    button.setAttribute('aria-pressed', String(show));
-  });
-}
-
-function wireAuthForm(form, action) {
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const error = form.querySelector('.form-error');
-    const submit = form.querySelector('button[type="submit"]');
-    error.textContent = '';
-    submit.disabled = true;
-    try {
-      const values = Object.fromEntries(new FormData(form));
-      const { user } = await action(values);
-      form.reset();
-      // The name typed at sign-up is kept on this device only; the server was never sent it.
-      await enterApp(user, { displayName: values.displayName });
-    } catch (err) {
-      error.textContent = err.message;
-    } finally {
-      submit.disabled = false;
-    }
-  });
-}
-wireAuthForm($('#form-login'), (v) => api.login({ email: v.email, password: v.password }));
-wireAuthForm($('#form-register'), (v) => api.register({ email: v.email, password: v.password }));
-
 /* ---------------------------------------------------------------- app shell */
+// Signing in and creating an account are a pop-up on the home page (see landing/auth-dialog.js).
+// This page is the signed-in app: without a session it sends you there, and signing out goes back there.
+
+const LOGIN_PAGE = '/#login';
 
 /** Reads this device's saved name and settings (nothing here comes from the server). */
 async function loadLocalProfile() {
@@ -112,15 +65,11 @@ async function moveOlderServerData() {
   } catch { /* the copy here is safe; the server copy is removed next time */ }
 }
 
-async function enterApp(user, { displayName = '' } = {}) {
+async function enterApp(user) {
   state.user = { accountId: user.accountId, displayName: '' };
   local.use(await openStore(user.accountId));
   await moveOlderServerData();
-  if (displayName && !(await local.profile()).displayName) {
-    await local.saveProfile({ displayName: displayName.trim().slice(0, 40) });
-  }
   await loadLocalProfile();
-  $('#auth-view').hidden = true;
   $('#app-view').hidden = false;
   nav.reset();
   document.title = 'MacroPlate · Your plate';
@@ -156,9 +105,8 @@ async function leaveApp() {
   if ($('#sheet').open) $('#sheet').close();
   nav.reset();
   document.documentElement.dataset.theme = 'auto';
-  showAuth();
-  setAuthTab('login');
-  $('#login-email').focus();
+  $('#app-view').hidden = true;
+  location.replace(LOGIN_PAGE);
 }
 
 on('sign-out', async () => {
@@ -380,10 +328,13 @@ initCalendar();
 /* --------------------------------------------------------------------- boot */
 
 (async function boot() {
+  let user;
   try {
-    const { user } = await api.me();
-    await enterApp(user);
+    ({ user } = await api.me());
   } catch {
-    showAuth();
+    // No session (or the server is unreachable): the sign-in page is the way in.
+    location.replace(LOGIN_PAGE);
+    return;
   }
+  await enterApp(user);
 })();

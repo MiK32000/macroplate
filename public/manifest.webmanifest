@@ -2,7 +2,7 @@
   "name": "MacroPlate",
   "short_name": "MacroPlate",
   "description": "Track your macros and see everything you eat on a 3D plate.",
-  "start_url": "/",
+  "start_url": "/app/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",

@@ -13,16 +13,26 @@ const PUBLIC_DIR = path.join(ROOT, 'public');
 const THREE_DIR = path.join(ROOT, 'node_modules', 'three');
 
 /**
- * The page needs one inline <script type="importmap"> (it maps `three` to a local file).
- * Instead of allowing all inline scripts, allow exactly that block by its SHA-256 hash.
+ * The pages that draw the 3D plate (the home page and the app) each need one inline
+ * <script type="importmap"> (it maps `three` to a local file). Instead of allowing all inline
+ * scripts, allow exactly those blocks by their SHA-256 hashes, found by reading every page.
  */
+export function importMapHashes(dir = PUBLIC_DIR) {
+  const hashes = new Set();
+  const pages = fs.readdirSync(dir, { recursive: true }).filter((file) => String(file).endsWith('.html'));
+  for (const page of pages) {
+    const html = fs.readFileSync(path.join(dir, String(page)), 'utf8');
+    for (const match of html.matchAll(/<script type="importmap">([\s\S]*?)<\/script>/g)) {
+      hashes.add(`'sha256-${crypto.createHash('sha256').update(match[1]).digest('base64')}'`);
+    }
+  }
+  return [...hashes];
+}
+
 function buildCsp() {
-  const html = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
-  const match = html.match(/<script type="importmap">([\s\S]*?)<\/script>/);
-  const hash = match ? `'sha256-${crypto.createHash('sha256').update(match[1]).digest('base64')}'` : '';
   return [
     "default-src 'self'",
-    `script-src 'self' ${hash}`.trim(),
+    `script-src 'self' ${importMapHashes().join(' ')}`.trim(),
     "style-src 'self'",
     "img-src 'self' data:",
     "connect-src 'self'",

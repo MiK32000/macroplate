@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { after, before, describe, test } from 'node:test';
+import { createApp, importMapHashes, ROOT } from '../server/app.js';
+import { openDb } from '../server/db.js';
+
+// The pages themselves: the home page (/), the app (/app/), and what they are allowed to load.
+
+const PUBLIC = path.join(ROOT, 'public');
+const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true })
+  .flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
+const pages = walk(PUBLIC).filter((f) => f.endsWith('.html'));
+const read = (file) => fs.readFileSync(file, 'utf8');
+
+describe('pages', () => {
+  let server;
+  let base;
+  let db;
+
+  before(async () => {
+    db = await openDb({ file: ':memory:' });
+    const app = createApp({ db, pepper: 'test-pepper-test-pepper-test-pepper-1234', bcryptRounds: 4 });
+    server = app.listen(0, '127.0.0.1');
+    await new Promise((resolve) => server.once('listening', resolve));
+    base = `http://127.0.0.1:${server.address().port}`;
+  });
+
+  after(async () => {
+    await new Promise((resolve) => server.close(resolve));
+    await db.close();
+  });
+
+  test('/ is the home page, with the Log in and Sign up pop-up', async () => {
+    const res = await fetch(`${base}/`);
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assert.match(html, /<dialog id="auth-dialog"/);
+    assert.match(html, /data-auth="login"/);
+    assert.match(html, /data-auth="register"/);
+    assert.ok(!html.includes('id="app-view"'), 'the app is not on the home page');
+  });
+
+  test('the app lives at /app/ (and /app goes there), and no longer holds the sign-in form', async () => {
+    const redirect = await fetch(`${base}/app`, { redirect: 'manual' });
+    assert.ok([301, 302, 308].includes(redirect.status));
+    assert.equal(new URL(redirect.headers.get('location'), base).pathname, '/app/');
+
+    const html = await (await fetch(`${base}/app/`)).text();
+    assert.match(html, /id="app-view"/);
+    assert.ok(!html.includes('id="auth-view"'));
+    assert.ok(!html.includes('id="form-login"'));
+  });
+
+  test('the installed app starts on /app/', () => {
+    const manifest = JSON.parse(read(path.join(PUBLIC, 'manifest.webmanifest')));
+    assert.equal(manifest.start_url, '/app/');
+  });
+
+  test('every inline importmap is allowed by the Content-Security-Policy, by hash', async () => {
+    const csp = (await fetch(`${base}/`)).headers.get('content-security-policy');
+    const hashes = importMapHashes();
+    assert.ok(hashes.length >= 1);
+    for (const file of pages) {
+      for (const m of read(file).matchAll(/<script type="importmap">([\s\S]*?)<\/script>/g)) {
+        const hash = `'sha256-${crypto.createHash('sha256').update(m[1]).digest('base64')}'`;
+        assert.ok(csp.includes(hash), `${path.relative(PUBLIC, file)} importmap is not in the CSP`);
+      }
+    }
+    assert.match(csp, /script-src 'self' /);
+    assert.ok(!/unsafe-inline|unsafe-eval/.test(csp));
+  });
+
+  test('pages follow the CSP: no inline styles or scripts, nothing from another site', () => {
+    for (const file of pages) {
+      const html = read(file);
+      const name = path.relative(PUBLIC, file);
+      assert.ok(!/\sstyle\s*=/.test(html), `${name} has a style attribute`);
+      assert.ok(!/<style[\s>]/i.test(html), `${name} has a <style> block`);
+      assert.ok(!/\son[a-z]+\s*=\s*["']/i.test(html), `${name} has an inline event handler`);
+      const inline = [...html.matchAll(/<script(?![^>]*\bsrc=)([^>]*)>/g)].filter((m) => !/type="importmap"/.test(m[1]));
+      assert.equal(inline.length, 0, `${name} has an inline script`);
+      assert.ok(!/(?:src|href|action)\s*=\s*["']https?:\/\//i.test(html), `${name} loads something from another site`);
+    }
+  });
+
+  test('scripts never build styles or markup from strings (the CSP would refuse the styles)', () => {
+    for (const file of walk(path.join(PUBLIC, 'js')).filter((f) => f.endsWith('.js'))) {
+      const src = read(file);
+      const name = path.relative(PUBLIC, file);
+      assert.ok(!/setAttribute\(\s*['"]style['"]/.test(src), `${name} sets a style attribute`);
+      assert.ok(!/\.cssText\b/.test(src), `${name} uses cssText`);
+      assert.ok(!/\.innerHTML\b|insertAdjacentHTML/.test(src), `${name} writes HTML from a string`);
+    }
+  });
+
+  test('everything the pages and scripts ask for exists', async () => {
+    const missing = [];
+    const seen = new Set();
+    const check = async (url, from) => {
+      if (seen.has(url)) return;
+      seen.add(url);
+      const res = await fetch(base + url);
+      if (res.status !== 200) missing.push(`${from} -> ${url} (${res.status})`);
+    };
+    for (const file of pages) {
+      for (const m of read(file).matchAll(/(?:src|href)="(\/[^"#?]+)"/g)) await check(m[1], path.relative(PUBLIC, file));
+    }
+    for (const file of walk(path.join(PUBLIC, 'js')).filter((f) => f.endsWith('.js'))) {
+      const src = read(file);
+      for (const m of src.matchAll(/(?:import|export)\s[^'"`;]*?from\s*['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]\s*\)|import\s*['"]([^'"]+)['"]/g)) {
+        const spec = m[1] || m[2] || m[3];
+        if (!spec.startsWith('.')) continue; // "three" and "three/addons/..." come from the importmap
+        const url = `/${path.relative(PUBLIC, path.resolve(path.dirname(file), spec)).split(path.sep).join('/')}`;
+        await check(url, path.relative(PUBLIC, file));
+      }
+    }
+    // the importmap's targets
+    await check('/vendor/three/build/three.module.js', 'importmap');
+    await check('/vendor/three/examples/jsm/environments/RoomEnvironment.js', 'importmap');
+    assert.deepEqual(missing, []);
+    assert.ok(seen.size > 40, `only ${seen.size} references were checked`);
+  });
+});

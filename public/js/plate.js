@@ -38,8 +38,12 @@ function disposeTree(root) {
 
 /* ------------------------------------------------------------------- scene */
 
-/** Returns null when WebGL is not available. */
-export function createPlateScene(container) {
+/**
+ * Returns null when WebGL is not available.
+ * `embedded`: the plate sits inside a page that scrolls (the home page's demos), so the mouse wheel
+ * does not zoom it and a vertical swipe on it still scrolls the page; dragging sideways turns it.
+ */
+export function createPlateScene(container, { embedded = false } = {}) {
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -68,6 +72,10 @@ export function createPlateScene(container) {
   controls.dampingFactor = 0.08;
   controls.minPolarAngle = 0.2;
   controls.maxPolarAngle = Math.PI / 2 - 0.12;
+  if (embedded) {
+    controls.enableZoom = false;
+    renderer.domElement.style.touchAction = 'pan-y';
+  }
 
   scene.add(new THREE.HemisphereLight(0xffffff, 0xb59b7a, 0.35));
   const key = new THREE.DirectionalLight(0xfff1dd, 2.4);

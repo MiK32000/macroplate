@@ -30,3 +30,22 @@ export const BACKGROUNDS = [
   { id: 'meadow', label: 'Meadow' },
   { id: 'plain', label: 'Plain' },
 ];
+
+// The last look is remembered in this browser so the pages that load before the settings do
+// (landing, sign-in) are not a flash of the wrong colors. It holds only these three choices.
+const LOOK_KEY = 'mp-look';
+
+export function rememberLook({ theme, accent, background }) {
+  try {
+    localStorage.setItem(LOOK_KEY, JSON.stringify({ theme, accent, background }));
+  } catch { /* private mode: the look is simply re-applied from the settings next time */ }
+}
+
+export function applyRememberedLook(root = document.documentElement) {
+  try {
+    const look = JSON.parse(localStorage.getItem(LOOK_KEY) ?? 'null');
+    if (THEMES.some((t) => t.id === look?.theme)) root.dataset.theme = look.theme;
+    if (ACCENTS.some((a) => a.id === look?.accent)) root.dataset.accent = look.accent;
+    if (BACKGROUNDS.some((b) => b.id === look?.background)) root.dataset.bg = look.background;
+  } catch { /* ignore */ }
+}

@@ -4,6 +4,21 @@ A mobile-friendly macro tracking web app. Sign in, and the home screen shows wha
 ate today on a 3D plate. If you haven't eaten yet today it shows your next planned meal
 (see-through) with its time, and if nothing is planned it shows an empty plate.
 
+## The two pages
+
+| Address | What it is |
+| --- | --- |
+| `/` | The **home page**: a tour of the app with live demos, for people who are not signed in yet. **Log in** and **Sign up** (top right, and in the page's buttons) open a pop-up that slides up on a phone and scales in on a larger screen. Esc, the ✕, a tap on the dimmed area, or the Back button closes it. `/#login` and `/#signup` open it directly. |
+| `/app/` | **Your own page**: the plate, calendar, settings and the rest, described below. Signing in or up takes you here; the installed app starts here too. Visiting it signed out sends you to `/#login`, and visiting `/#login` while signed in sends you to `/app/`. |
+
+The home page has no analytics and loads nothing from other sites. Its demos are the real thing, not
+screenshots: you can type a meal in the box and the real voice-entry parser (`public/js/voice-parse.js`)
+puts it on a real 3D plate (`public/js/plate.js`) while the calories and macros add up. Below it: the five
+screens as an animated tour, every food model (drawn once and scrolled past), a phone whose theme, accent,
+background and plate you can change, and an animation of what stays on your device and what the server sees
+(only a hash of your email, a hash of your password, and a random account id). Everything honours
+"reduce motion", and if WebGL is unavailable the plates are drawn flat instead.
+
 ## Getting around
 
 Everything is one page. Home is in the middle and the other screens sit around it:
@@ -135,7 +150,7 @@ Needs Node 22.13+ (built-in SQLite). Dependencies: Express, bcryptjs, pg, Three.
 npm install
 npm run dev          # http://localhost:3000  (restarts on server changes)
 npm run start:lan    # also reachable from your phone on the same Wi-Fi (prints the URL)
-npm test             # server tests on SQLite and a real Postgres engine (PGlite, also over the network), plus on-device storage and backup tests
+npm test             # server tests on SQLite and a real Postgres engine (PGlite, also over the network), on-device storage and backup tests, and checks of both pages and the home page demos
 ```
 
 On a phone, open the printed address and use "Add to Home Screen" to install it like an app.
@@ -183,8 +198,13 @@ Any host that runs Node 22.13+ works: run `npm ci` then `npm start`, set `HOST=0
 | On-device data: IndexedDB store, food/meal rules, plate and calendar totals, settings | `public/js/data/store.js`, `records.js`, `local.js`, `settings.js` |
 | Encrypted backup file (create, read, validate, merge) | `public/js/data/backup.js` |
 | Send / Receive dialog for moving data between devices | `public/js/transfer-view.js` |
-| Page markup and styles | `public/index.html`, `public/css/styles.css` |
-| Boot, sign-in screen, home screen | `public/js/app.js` |
+| App page (`/app/`) markup and styles | `public/app/index.html`, `public/css/styles.css` |
+| Boot (sends signed-out visitors to `/#login`), the plate's home screen | `public/js/app.js` |
+| Home page (`/`) markup and styles | `public/index.html`, `public/css/site.css` |
+| Home page: boot, scroll reveal, signed-in state | `public/js/landing.js` |
+| Log in / Sign up pop-up (animation, Back button, `/#login`, forms) | `public/js/landing/auth-dialog.js` |
+| Home page demos: self-playing meal and typing, tour, look customiser, food gallery, flat plate drawing | `public/js/landing/hero-demo.js`, `demo-meals.js` (pure, tested), `typewriter.js`, `tour.js`, `look-demo.js`, `look-presets.js`, `food-gallery.js`, `flat-plate.js` |
+| Remembers your theme and colours so the home page and the app match | `public/js/appearance.js` |
 | Moving between screens: arrow keys, swipes, slide transitions, Back button | `public/js/nav.js` |
 | Item macros and plate totals screens | `public/js/plate-views.js` |
 | Settings screen | `public/js/settings-view.js`, `public/js/appearance.js` |
@@ -215,7 +235,9 @@ Any host that runs Node 22.13+ works: run `npm ci` then `npm start`, set `HOST=0
   Imported files are validated entry by entry and size-limited before anything is saved.
 - **Abuse limits:** login attempts are limited per account and per IP; sign-ups per IP.
 - **Browser:** strict Content-Security-Policy, same-origin + JSON-only writes (CSRF), and
-  user text is only ever inserted as text, never as HTML.
+  user text is only ever inserted as text, never as HTML. No inline scripts or styles: the only inline
+  code is each page's `importmap`, allowed by its hash (`importMapHashes()` in `server/app.js` reads every
+  page, so a new page needs no manual list). `test/pages.test.js` checks this for both pages.
 
 `data/` (database and secrets) and `node_modules/` are git-ignored.
 

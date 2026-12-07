@@ -3,34 +3,345 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>MacroPlate</title>
-  <meta name="description" content="Track your macros and see everything you eat on a 3D plate.">
+  <title>MacroPlate · See everything you eat on one plate</title>
+  <meta name="description" content="Track your macros on a 3D plate. Say what you ate, swipe through five views, make it yours, and keep every bit of your data on your own device.">
   <meta name="theme-color" content="#f4f1ea" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#121714" media="(prefers-color-scheme: dark)">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="MacroPlate">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="/css/site.css">
   <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
-  <script type="module" src="/js/app.js"></script>
+  <script type="module" src="/js/landing.js"></script>
 </head>
-<body>
+<body class="site">
 
-  <!-- ============================ Sign in / create account ============================ -->
-  <main id="auth-view" class="auth" hidden>
+  <!-- ================================== Top bar ================================== -->
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="/" aria-label="MacroPlate home">
+        <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="currentColor" opacity=".15"/><circle cx="16" cy="16" r="10.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="13" cy="15" r="2.6" fill="#e0623d"/><circle cx="18.5" cy="14" r="2.4" fill="#e5a323"/><circle cx="16" cy="19.5" r="2.4" fill="#58c28f"/></svg>
+        <span>MacroPlate</span>
+      </a>
+      <nav class="site-nav" aria-label="On this page">
+        <a href="#demo">Live demo</a>
+        <a href="#tour">Five views</a>
+        <a href="#looks">Make it yours</a>
+        <a href="#privacy">Privacy</a>
+      </nav>
+      <div class="header-actions">
+        <span class="auth-links" data-signed-out>
+          <a class="btn btn-ghost" href="#login" data-auth="login" aria-haspopup="dialog">Log in</a>
+          <a class="btn btn-primary" href="#signup" data-auth="register" aria-haspopup="dialog">Sign up</a>
+        </span>
+        <a class="btn btn-primary" href="/app/" data-signed-in hidden>Open your plate</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- ================================== Hero + live demo ================================== -->
+    <section class="hero" id="top">
+      <div class="hero-blobs" aria-hidden="true"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i></div>
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="kicker"><span class="kicker-dot"></span> Macro tracking, but visual</p>
+          <h1>See everything you eat, <span class="grad">on one plate.</span></h1>
+          <p class="lead">Say what you ate and it lands on a 3D plate you can spin, while the macros add up live. Every bit of it stays on your own device.</p>
+          <div class="cta-row">
+            <span class="cta-group" data-signed-out>
+              <a class="btn btn-primary btn-lg" href="#signup" data-auth="register" aria-haspopup="dialog">Create your account</a>
+              <a class="btn btn-ghost btn-lg" href="#login" data-auth="login" aria-haspopup="dialog">Log in</a>
+            </span>
+            <a class="btn btn-primary btn-lg" href="/app/" data-signed-in hidden>Open your plate</a>
+          </div>
+          <ul class="trust">
+            <li><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg> Data stays on your device</li>
+            <li><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 6.2A9.8 9.8 0 0 1 12 6c5 0 8.5 4.5 9.5 6a14 14 0 0 1-3.2 3.7M6.6 7.5A14.5 14.5 0 0 0 2.5 12C3.5 13.5 7 18 12 18c1.4 0 2.7-.4 3.8-.9"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg> No tracking</li>
+            <li><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0M12 17v4m-3 0h6"/></svg> Talk or type to log</li>
+          </ul>
+        </div>
+
+        <!-- The live demo: a real sentence goes through the app's own parser, onto the real 3D plate. -->
+        <div class="stage" id="demo" role="group" aria-label="Live demo: type what you ate and watch the plate">
+          <div class="stage-top">
+            <span class="badge" id="demo-badge" data-mode="empty">Your plate</span>
+            <span class="live"><i class="live-dot"></i> Live demo</span>
+          </div>
+          <div class="stage-plate" id="hero-plate" role="img" aria-label="A 3D plate that fills with the foods in the sentence below"></div>
+
+          <form class="say" id="say-form" autocomplete="off">
+            <span class="mic" id="say-mic" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0M12 17v4m-3 0h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+            <label class="sr-only" for="say-input">Type what you ate</label>
+            <input class="say-input" id="say-input" type="text" maxlength="120" placeholder="Say or type what you ate…" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
+          </form>
+          <p class="say-hint" id="say-hint">This is the same voice entry you get in the app.</p>
+          <div class="try-row">
+            <span class="try-label">Try</span>
+            <span class="try-buttons" id="try-buttons"></span>
+            <button class="btn-link" id="demo-replay" type="button" hidden>Replay the demo</button>
+          </div>
+
+          <div class="macro-panel">
+            <div class="ring-wrap demo-ring">
+              <svg viewBox="0 0 120 120" width="112" height="112" aria-hidden="true">
+                <circle class="ring-track" cx="60" cy="60" r="52" fill="none" stroke-width="10"/>
+                <circle class="ring-fill" id="demo-ring" cx="60" cy="60" r="52" fill="none" stroke-width="10" stroke-linecap="round" transform="rotate(-90 60 60)"/>
+              </svg>
+              <div class="ring-center"><strong id="demo-kcal">0</strong><span id="demo-of">of 2,000 kcal</span></div>
+            </div>
+            <div class="macro-rows" aria-live="off">
+              <div class="macro-row"><span class="macro-name p">Protein</span><span class="macro-grams" id="demo-p">0 g</span><span class="meter"><span class="meter-fill p" id="demo-bar-p"></span></span><span class="macro-pct" id="demo-pct-p">0%</span></div>
+              <div class="macro-row"><span class="macro-name c">Carbs</span><span class="macro-grams" id="demo-c">0 g</span><span class="meter"><span class="meter-fill c" id="demo-bar-c"></span></span><span class="macro-pct" id="demo-pct-c">0%</span></div>
+              <div class="macro-row"><span class="macro-name f">Fat</span><span class="macro-grams" id="demo-f">0 g</span><span class="meter"><span class="meter-fill f" id="demo-bar-f"></span></span><span class="macro-pct" id="demo-pct-f">0%</span></div>
+            </div>
+          </div>
+          <ul class="food-chips" id="demo-chips" aria-label="Foods on the plate"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================== Foods gallery ================================== -->
+    <section class="gallery" id="foods" aria-labelledby="foods-title" hidden>
+      <div class="wrap">
+        <h2 class="gallery-title" id="foods-title">From a banana to a Big Mac, every food gets its own 3D model</h2>
+      </div>
+      <div class="marquee" aria-hidden="true">
+        <div class="marquee-row"><div class="marquee-track" id="marquee-a"></div></div>
+        <div class="marquee-row reverse"><div class="marquee-track" id="marquee-b"></div></div>
+      </div>
+    </section>
+
+    <!-- ================================== Tour ================================== -->
+    <section class="band" id="tour" aria-labelledby="tour-heading">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="eyebrow">One page, five views</p>
+          <h2 id="tour-heading">Everything is one flick away</h2>
+          <p class="sub">Arrow keys on a computer, swipes on a phone. It all happens on one page, with nothing to load.</p>
+        </div>
+        <div class="tour reveal">
+          <div class="tour-map" id="tour-map" role="group" aria-label="The five views, arranged around the home plate">
+            <i class="tour-focus" id="tour-focus" aria-hidden="true"></i>
+          </div>
+          <div class="tour-side">
+            <div class="keys" aria-hidden="true">
+              <span class="key k-up" data-key="up">&uarr;</span>
+              <span class="key k-left" data-key="left">&larr;</span>
+              <span class="key k-down" data-key="down">&darr;</span>
+              <span class="key k-right" data-key="right">&rarr;</span>
+            </div>
+            <h3 id="tour-title">Home</h3>
+            <p id="tour-text" class="tour-text">Your plate, in 3D.</p>
+            <div class="tour-dots" id="tour-dots" role="group" aria-label="Pick a view"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================== Looks ================================== -->
+    <section class="looks" id="looks" aria-labelledby="looks-heading">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="eyebrow">Make it yours</p>
+          <h2 id="looks-heading">Your plate, your colors</h2>
+          <p class="sub">Light or dark, five accents, five backgrounds, five plates. Tap anything and the app changes right here.</p>
+        </div>
+        <div class="looks-grid reveal">
+          <div class="phone-wrap">
+            <div class="phone look" id="look-phone" data-theme="light" data-accent="green" data-bg="meadow">
+              <div class="phone-notch" aria-hidden="true"></div>
+              <div class="phone-screen">
+                <div class="phone-plate" id="look-plate" role="img" aria-label="A 3D plate in the chosen colors"></div>
+                <div class="overlay home no-hints">
+                  <header class="topbar">
+                    <div class="brand">
+                      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="currentColor" opacity=".15"/><circle cx="16" cy="16" r="10.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="13" cy="15" r="2.6" fill="#e0623d"/><circle cx="18.5" cy="14" r="2.4" fill="#e5a323"/><circle cx="16" cy="19.5" r="2.4" fill="#58c28f"/></svg>
+                      <span>MacroPlate</span>
+                    </div>
+                    <span></span>
+                    <span class="user-name">Alex</span>
+                  </header>
+                  <div class="caption-block" id="look-caption">
+                    <span class="badge" data-mode="eaten">Eaten today</span>
+                    <h3 class="phone-title">Today on your plate</h3>
+                    <p class="hero-sub" id="look-sub">4 items · 591 kcal so far</p>
+                  </div>
+                  <span class="fab"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg><span>Add</span></span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="look-controls" id="look-controls">
+            <div class="setting"><p class="sub-title">Quick looks</p><div class="presets" id="look-presets"></div></div>
+            <div class="setting"><p class="sub-title">Theme</p><div class="segmented" id="look-theme" role="group" aria-label="Theme"></div></div>
+            <div class="setting"><p class="sub-title">Accent color</p><div class="swatches" id="look-accent" role="group" aria-label="Accent color"></div></div>
+            <div class="setting"><p class="sub-title">Background</p><div class="swatches" id="look-bg" role="group" aria-label="Background"></div></div>
+            <div class="setting"><p class="sub-title">Plate</p><div class="swatches" id="look-plate-style" role="group" aria-label="Plate style"></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================== Privacy ================================== -->
+    <section class="band privacy" id="privacy" aria-labelledby="privacy-heading">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="eyebrow">Private by design</p>
+          <h2 id="privacy-heading">Your food diary is nobody&rsquo;s business but yours</h2>
+          <p class="sub">Your meals live in your browser&rsquo;s own storage. The server never receives them, because it has nowhere to put them.</p>
+        </div>
+
+        <div class="flow reveal" id="flow">
+          <div class="flow-box device">
+            <div class="flow-head">
+              <svg class="ico big" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>
+              <h3>On your device</h3>
+            </div>
+            <ul class="flow-chips">
+              <li><i class="dot c1"></i>Meals you ate</li>
+              <li><i class="dot c2"></i>Meals you planned</li>
+              <li><i class="dot c3"></i>Calendar and history</li>
+              <li><i class="dot c4"></i>Settings and looks</li>
+              <li><i class="dot c5"></i>Your name</li>
+            </ul>
+            <p class="flow-note"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg> Stays here</p>
+          </div>
+
+          <div class="flow-lane" aria-hidden="true">
+            <i class="packet meal m1"></i><i class="packet meal m2"></i><i class="packet meal m3"></i>
+            <i class="packet hash h1">7f3a</i><i class="packet hash h2">9c21</i>
+            <span class="wall"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.500-7-10V6z"/><path d="M9.500 12l2 2 3.500-4"/></svg></span>
+          </div>
+
+          <div class="flow-box server">
+            <div class="flow-head">
+              <svg class="ico big" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="4" width="17" height="6.500" rx="2"/><rect x="3.500" y="13.500" width="17" height="6.500" rx="2"/><path d="M7 7.250h.01M7 16.750h.01"/></svg>
+              <h3>On the server</h3>
+            </div>
+            <ul class="flow-rows">
+              <li><span>Email</span><code id="hash-email">7f3a9c21d0b4e8…</code><small>one-way hash</small></li>
+              <li><span>Password</span><code>$2b$12$Qx7…</code><small>bcrypt hash</small></li>
+              <li><span>Account</span><code>random id</code><small>no name, no meals</small></li>
+            </ul>
+            <p class="flow-note none"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.600 5.600l12.800 12.800"/></svg> Zero meals. Zero plans.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================== Feature cards ================================== -->
+    <section class="features" id="features" aria-labelledby="features-heading">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="eyebrow">What&rsquo;s inside</p>
+          <h2 id="features-heading">Small things that add up</h2>
+        </div>
+        <ul class="feature-grid">
+          <li class="feature reveal">
+            <span class="f-ico a"><svg class="ico big" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.600 6.200A9.800 9.800 0 0 1 12 6c5 0 8.500 4.500 9.500 6a14 14 0 0 1-3.200 3.700M6.600 7.500A14.500 14.500 0 0 0 2.500 12C3.500 13.500 7 18 12 18c1.400 0 2.700-.4 3.800-.9"/><path d="M9.900 9.900a3 3 0 0 0 4.200 4.200"/></svg></span>
+            <h3>No tracking. At all.</h3>
+            <p>No analytics, no ads, no third-party scripts. The page is not even allowed to load them.</p>
+          </li>
+          <li class="feature reveal">
+            <span class="f-ico b"><svg class="ico big" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h13M13 4l4 4-4 4M20 16H7M11 12l-4 4 4 4"/></svg></span>
+            <h3>Move devices, not data online</h3>
+            <p>Send an encrypted file to your other phone or laptop. There is no cloud copy of your meals.</p>
+          </li>
+          <li class="feature reveal">
+            <span class="f-ico c"><svg class="ico big" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0M12 17v4m-3 0h6"/></svg></span>
+            <h3>Talk or type</h3>
+            <p>&ldquo;Two eggs and toast for breakfast.&rdquo; Plan tomorrow&rsquo;s dinner the same way.</p>
+          </li>
+          <li class="feature reveal">
+            <span class="f-ico d"><svg class="ico big" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 7 0 0 1 16 0z"/><path d="M3 15h18"/><path d="M5 18.500c0 1 1 1.500 2 1.500h10c1 0 2-.5 2-1.500v-1H5z"/></svg></span>
+            <h3>Restaurant menus</h3>
+            <p>Look up 35+ chains, from McDonald&rsquo;s to Olive Garden, and drop the dish on your plate.</p>
+          </li>
+          <li class="feature reveal">
+            <span class="f-ico e"><svg class="ico big" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19c0-8 5-13 14-14 0 9-5 14-13 14"/><path d="M5 19c3-5 6-8 10-10"/></svg></span>
+            <h3>Vitamins and minerals</h3>
+            <p>Beyond calories and macros, see where you stand on the vitamins and minerals you eat.</p>
+          </li>
+          <li class="feature reveal">
+            <span class="f-ico f"><svg class="ico big" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14l-1.500 15a2 2 0 0 1-2 1.800h-7a2 2 0 0 1-2-1.800z"/><path d="M5.800 9h12.400"/></svg></span>
+            <h3>Servings in real units</h3>
+            <p>Cups, ounces, slices and pieces, as whole numbers. Never 1.1 slices of pizza.</p>
+          </li>
+          <li class="feature reveal">
+            <span class="f-ico g"><svg class="ico big" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="5" width="17" height="15" rx="3"/><path d="M3.500 10h17M8 3v4M16 3v4"/></svg></span>
+            <h3>A calendar that tells the story</h3>
+            <p>Rings show each day against your limit. Zoom from the week to the month to the year.</p>
+          </li>
+          <li class="feature reveal">
+            <span class="f-ico h"><svg class="ico big" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.500" width="10" height="19" rx="2.500"/><path d="M11 18.500h2"/></svg></span>
+            <h3>Phone, tablet or laptop</h3>
+            <p>One site that works everywhere. Add it to your home screen and it opens like an app.</p>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ================================== Call to action ================================== -->
+    <section class="cta" id="start" aria-labelledby="cta-heading">
+      <div class="wrap cta-inner reveal">
+        <div class="cta-plate" id="cta-plate" aria-hidden="true"></div>
+        <h2 id="cta-heading">Ready for your first plate?</h2>
+        <p class="sub">Create an account in under a minute. Your meals never leave your device.</p>
+        <div class="cta-row center">
+          <span class="cta-group" data-signed-out>
+            <a class="btn btn-primary btn-lg" href="#signup" data-auth="register" aria-haspopup="dialog">Create your account</a>
+            <a class="btn btn-ghost btn-lg" href="#login" data-auth="login" aria-haspopup="dialog">Log in</a>
+          </span>
+          <a class="btn btn-primary btn-lg" href="/app/" data-signed-in hidden>Open your plate</a>
+        </div>
+
+        <details class="fine">
+          <summary>The honest fine print</summary>
+          <ul>
+            <li><strong>What the server keeps:</strong> a one-way hash of your email, a bcrypt hash of your password, a random account id and your sign-in session. Nothing about what you eat.</li>
+            <li><strong>Restaurant lookup</strong> sends only the words you searched for to the USDA food database, through our server.</li>
+            <li><strong>Voice:</strong> your browser&rsquo;s own speech service listens (for example Google in Chrome, Apple in Safari), not MacroPlate. You can always type instead.</li>
+            <li><strong>Like any website,</strong> our host can see your IP address and which pages are requested.</li>
+            <li><strong>On your device,</strong> data sits in the browser&rsquo;s storage, which is not encrypted at rest. Backup files you export are, with your passphrase.</li>
+            <li><strong>No online copy:</strong> clearing the site&rsquo;s data erases your meals, so make a backup now and then.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <a class="brand" href="/"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="currentColor" opacity=".15"/><circle cx="16" cy="16" r="10.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="13" cy="15" r="2.6" fill="#e0623d"/><circle cx="18.5" cy="14" r="2.4" fill="#e5a323"/><circle cx="16" cy="19.5" r="2.4" fill="#58c28f"/></svg><span>MacroPlate</span></a>
+      <p class="hint">Made to be private. Nutrition numbers are approximate.</p>
+      <span class="auth-links" data-signed-out>
+        <a class="btn-link" href="#login" data-auth="login">Log in</a>
+        <a class="btn-link" href="#signup" data-auth="register">Sign up</a>
+      </span>
+    </div>
+  </footer>
+
+  <!-- ================================== Log in / Sign up pop-up ================================== -->
+  <dialog id="auth-dialog" class="auth-dialog" aria-labelledby="auth-title">
     <div class="auth-card">
+      <button class="icon-btn auth-close" type="button" aria-label="Close">&times;</button>
       <div class="brand">
         <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="currentColor" opacity=".15"/><circle cx="16" cy="16" r="10.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="13" cy="15" r="2.6" fill="#e0623d"/><circle cx="18.5" cy="14" r="2.4" fill="#e5a323"/><circle cx="16" cy="19.5" r="2.4" fill="#58c28f"/></svg>
         <span>MacroPlate</span>
       </div>
-      <p class="tagline">Track what you eat and see it on your plate.</p>
+      <div class="auth-head">
+        <h2 id="auth-title">Welcome back</h2>
+        <p class="tagline" id="auth-tagline">Log in to see your plate.</p>
+      </div>
 
       <div class="tabs" role="tablist" aria-label="Account">
-        <button class="tab" id="tab-login" type="button" role="tab" aria-selected="true" aria-controls="form-login">Sign in</button>
-        <button class="tab" id="tab-register" type="button" role="tab" aria-selected="false" aria-controls="form-register">Create account</button>
+        <button class="tab" id="tab-login" type="button" role="tab" aria-selected="true" aria-controls="form-login">Log in</button>
+        <button class="tab" id="tab-register" type="button" role="tab" aria-selected="false" aria-controls="form-register">Sign up</button>
       </div>
 
       <form id="form-login" class="stack">
@@ -46,13 +357,13 @@
           </span>
         </label>
         <p class="form-error" role="alert"></p>
-        <button class="btn btn-primary btn-block" type="submit">Sign in</button>
+        <button class="btn btn-primary btn-block" type="submit">Log in</button>
       </form>
 
       <form id="form-register" class="stack" hidden>
         <label class="field">
           <span class="field-label">Your name</span>
-          <input class="input" name="displayName" type="text" autocomplete="given-name" maxlength="40" required>
+          <input class="input" id="register-name" name="displayName" type="text" autocomplete="given-name" maxlength="40" required>
           <span class="field-hint">Saved only on this device, never on the server.</span>
         </label>
         <label class="field">
@@ -73,208 +384,6 @@
 
       <p class="fineprint">Online, only a one-way hash of your email and password is kept. Your meals, plans and name stay on your own device.</p>
     </div>
-  </main>
-
-  <!-- ===================================================================================
-       The app. Home is in the middle; the other four screens sit around it:
-                    up: items
-         left: settings   home   right: calendar
-                    down: totals
-       =================================================================================== -->
-  <div id="app-view" class="app" hidden>
-
-    <div id="base" class="base">
-      <!-- The 3D plate, shared by home, items and totals. -->
-      <div id="plate-layer" class="plate-layer">
-        <div id="plate-canvas" class="plate-canvas" role="img" aria-label="3D plate"></div>
-      </div>
-
-      <!-- HOME -->
-      <section id="view-home" class="overlay home" aria-label="Home">
-        <header class="topbar">
-          <div class="brand">
-            <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="currentColor" opacity=".15"/><circle cx="16" cy="16" r="10.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="13" cy="15" r="2.6" fill="#e0623d"/><circle cx="18.5" cy="14" r="2.4" fill="#e5a323"/><circle cx="16" cy="19.5" r="2.4" fill="#58c28f"/></svg>
-            <span>MacroPlate</span>
-          </div>
-          <button class="nav-hint" type="button" data-go="items" aria-label="Item macros (up arrow)">
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span class="lbl">Items</span>
-          </button>
-          <span id="user-name" class="user-name"></span>
-        </header>
-
-        <div id="home-caption" class="caption-block">
-          <span id="hero-badge" class="badge" data-mode="empty"></span>
-          <h1 id="hero-title" data-focus tabindex="-1"></h1>
-          <p id="hero-sub" class="hero-sub" aria-live="polite"></p>
-        </div>
-
-        <button class="nav-hint at-left" type="button" data-go="settings" aria-label="Settings (left arrow)">
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          <span class="lbl">Settings</span>
-        </button>
-        <button class="nav-hint at-right" type="button" data-go="calendar" aria-label="Calendar (right arrow)">
-          <span class="lbl">Calendar</span>
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </button>
-        <button class="nav-hint at-bottom" type="button" data-go="totals" aria-label="Plate totals (down arrow)">
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          <span class="lbl">Totals</span>
-        </button>
-
-        <button id="voice-btn" class="fab-mic" type="button" aria-label="Speak or type what you ate, or what to plan" title="Voice entry">
-          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0M12 17v4m-3 0h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </button>
-        <button id="add-btn" class="fab" type="button">
-          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>
-          <span>Add</span>
-        </button>
-      </section>
-
-      <!-- ITEMS (up): macros of one food at a time; the plate sits in the lower part of the screen -->
-      <section id="view-items" class="overlay panel-overlay top" aria-label="Item macros" hidden>
-        <div class="panel-card" data-slide>
-          <div class="panel-nav">
-            <button id="items-prev" class="icon-btn big" type="button" aria-label="Previous item (left arrow)">‹</button>
-            <div class="panel-title">
-              <p id="items-count" class="eyebrow"></p>
-              <h2 id="items-title" data-focus tabindex="-1"></h2>
-              <p id="items-sub" class="panel-sub"></p>
-            </div>
-            <button id="items-next" class="icon-btn big" type="button" aria-label="Next item (right arrow)">›</button>
-          </div>
-          <div id="items-card-body">
-            <div id="items-body"></div>
-            <div id="items-dots" class="dots"></div>
-          </div>
-          <div class="panel-actions">
-            <button id="items-add" class="btn btn-secondary" type="button">Add food</button>
-            <button id="items-remove" class="btn btn-ghost danger" type="button">Remove from today</button>
-          </div>
-        </div>
-        <button class="nav-hint at-bottom" type="button" data-go="home" aria-label="Back to the plate (down arrow)">
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          <span class="lbl">Plate</span>
-        </button>
-      </section>
-
-      <!-- TOTALS (down): macros of the whole plate; the plate sits in the upper part of the screen -->
-      <section id="view-totals" class="overlay panel-overlay bottom" aria-label="Plate totals" hidden>
-        <button class="nav-hint at-top" type="button" data-go="home" aria-label="Back to the plate (up arrow)">
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          <span class="lbl">Plate</span>
-        </button>
-        <div class="panel-card" data-slide>
-          <div class="panel-title left">
-            <p id="totals-sub" class="eyebrow"></p>
-            <h2 id="totals-title" data-focus tabindex="-1">Plate totals</h2>
-          </div>
-          <div id="totals-tabs" class="segmented totals-tabs" role="group" aria-label="Show" hidden></div>
-          <div id="totals-body" class="totals-body"></div>
-        </div>
-      </section>
-    </div>
-
-    <!-- SETTINGS (left) -->
-    <section id="view-settings" class="page" aria-label="Settings" hidden>
-      <header class="page-head">
-        <h1 data-focus tabindex="-1">Settings</h1>
-        <span id="settings-status" class="status" role="status"></span>
-        <button class="btn btn-ghost" type="button" data-go="home" aria-label="Back to home (right arrow)">
-          Home
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </button>
-      </header>
-      <div id="settings-body" class="page-body"></div>
-    </section>
-
-    <!-- CALENDAR (right) -->
-    <section id="view-calendar" class="page" aria-label="Calendar" hidden>
-      <header class="page-head">
-        <button class="btn btn-ghost" type="button" data-go="home" aria-label="Back to home (left arrow)">
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          Home
-        </button>
-        <h1 data-focus tabindex="-1">Calendar</h1>
-      </header>
-
-      <div class="cal-layout">
-        <div class="cal-main">
-          <div class="cal-toolbar">
-            <div class="cal-nav">
-              <button id="cal-prev" class="icon-btn big" type="button" aria-label="Previous (up arrow)">‹</button>
-              <h2 id="cal-title" class="cal-title" aria-live="polite"></h2>
-              <button id="cal-next" class="icon-btn big" type="button" aria-label="Next (down arrow)">›</button>
-            </div>
-            <div class="cal-tools">
-              <div id="cal-zoom" class="segmented" role="group" aria-label="Show">
-                <button class="seg" type="button" data-zoom="year" aria-pressed="false">Year</button>
-                <button class="seg" type="button" data-zoom="month" aria-pressed="true">Month</button>
-                <button class="seg" type="button" data-zoom="week" aria-pressed="false">Week</button>
-              </div>
-              <span class="zoom-buttons">
-                <button id="cal-zoom-out" class="icon-btn" type="button" aria-label="Zoom out (minus key)" title="Zoom out">−</button>
-                <button id="cal-zoom-in" class="icon-btn" type="button" aria-label="Zoom in (plus key)" title="Zoom in">+</button>
-              </span>
-              <button id="cal-today" class="btn btn-ghost" type="button">Today</button>
-            </div>
-          </div>
-
-          <div id="cal-grid" class="cal-grid" aria-live="polite"></div>
-
-          <ul class="legend" aria-label="How to read the calendar">
-            <li><span class="legend-ring"></span> Ring: calories eaten vs. your daily limit</li>
-            <li><span class="legend-ring over"></span> Red lap: calories over the limit</li>
-            <li><span class="legend-ring faded"></span> Faded: nothing recorded</li>
-          </ul>
-          <p class="hint">Zoom with + and −, ctrl + scroll, or a two-finger pinch. Double-click a day for its week.</p>
-          <button id="cal-plan" class="btn btn-secondary" type="button">Plan meals over a span of days…</button>
-        </div>
-
-        <aside id="cal-detail" class="card cal-detail" aria-label="Selected day"></aside>
-      </div>
-    </section>
-
-    <p id="nav-status" class="sr-only" role="status" aria-live="polite"></p>
-  </div>
-
-  <!-- ================================ Add food / plan meal ================================ -->
-  <dialog id="sheet" aria-labelledby="sheet-title">
-    <div class="sheet-inner">
-      <div class="sheet-head">
-        <h2 id="sheet-title">Add food</h2>
-        <button id="sheet-close" class="icon-btn" type="button" aria-label="Close">×</button>
-      </div>
-      <div id="sheet-tabs" class="tabs" role="tablist">
-        <button class="tab" type="button" role="tab" data-tab="log" aria-selected="true">I ate this</button>
-        <button class="tab" type="button" role="tab" data-tab="plan" aria-selected="false">Plan a meal</button>
-      </div>
-      <div id="sheet-body"></div>
-    </div>
   </dialog>
-
-  <!-- ============================ Voice entry (say or type) ============================ -->
-  <dialog id="voice" aria-labelledby="voice-title">
-    <div class="sheet-inner">
-      <div class="sheet-head">
-        <h2 id="voice-title">Voice entry</h2>
-        <button id="voice-close" class="icon-btn" type="button" aria-label="Close">×</button>
-      </div>
-      <div id="voice-body"></div>
-    </div>
-  </dialog>
-
-  <!-- ============================ Move your data to another device ============================ -->
-  <dialog id="transfer" aria-labelledby="transfer-title">
-    <div class="sheet-inner">
-      <div class="sheet-head">
-        <h2 id="transfer-title">Move to another device</h2>
-        <button id="transfer-close" class="icon-btn" type="button" aria-label="Close">×</button>
-      </div>
-      <div id="transfer-body"></div>
-    </div>
-  </dialog>
-
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>
 </html>
