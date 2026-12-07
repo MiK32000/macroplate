@@ -200,7 +200,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .meter-fill.over { background: var(--danger); }
 .macro-pct.over { color: var(--danger); font-weight: 700; }
 .micro-box .meter { background: var(--line); }
-#totals-body .micro-list { padding-right: 10px; scrollbar-gutter: stable; }
+.totals-body .micro-list { padding-right: 10px; scrollbar-gutter: stable; }
 .micro-box { margin-top: 10px; padding: 10px 12px; border-radius: 14px; background: var(--surface-2); }
 .micro-box > summary { cursor: pointer; font-weight: 650; font-size: 0.92rem; }
 .micro-box[open] > summary { margin-bottom: 10px; }
@@ -284,11 +284,14 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .panel-overlay.top .panel-card { padding-top: calc(16px + env(safe-area-inset-top)); border-top: 0; border-radius: 0 0 28px 28px; }
 .panel-overlay.bottom .panel-card { padding-bottom: calc(18px + env(safe-area-inset-bottom)); border-bottom: 0; border-radius: 28px 28px 0 0; overflow: hidden; }
 /* In the totals panel only the food list scrolls, so a swipe anywhere else still changes screen. */
-#totals-body { display: flex; flex-direction: column; gap: 12px; flex: 1; min-height: 0; }
-#totals-body .mini-list, #totals-body .micro-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-#totals-body .sub-title { margin-top: 4px; }
+.totals-body { display: flex; flex-direction: column; gap: 12px; flex: 1; min-height: 0; }
+.totals-body .mini-list, .totals-body .micro-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.totals-body .sub-title { margin-top: 4px; }
 .totals-tabs { align-self: flex-start; }
-.totals-tabs .seg { padding: 0 12px; min-height: 32px; font-size: 0.88rem; }
+.totals-tabs .seg { padding: 0 12px; min-height: 32px; font-size: 0.88rem; transition: background-color 0.2s, color 0.2s, box-shadow 0.2s; }
+/* When the totals tab changes, a copy of the old content slides away over the new (see swapTotals). */
+#view-totals .panel-card { position: relative; }
+.swap-ghost { position: absolute; margin: 0; overflow: hidden; pointer-events: none; }
 .panel-nav { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 8px; text-align: center; }
 .panel-nav .icon-btn[hidden] { display: block !important; visibility: hidden; }
 .panel-title h2 { font-size: 1.35rem; line-height: 1.2; overflow-wrap: anywhere; }

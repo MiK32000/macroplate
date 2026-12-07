@@ -4,6 +4,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CATEGORY_META } from './foods.js';
 import { PLATE_STYLES } from './appearance.js';
 import { buildFood } from './food-models.js';
+import { layoutSlots } from './plate-layout.js';
 
 // The 3D plate. One WebGL scene is shared by three screens:
 //   home    - the whole plate, centred, slowly turning; drag to orbit
@@ -12,7 +13,6 @@ import { buildFood } from './food-models.js';
 // The app tells the scene how much of the screen is covered by panels (setLayout) so the
 // plate is framed in the free area instead of behind them.
 
-const TAU = Math.PI * 2;
 const PLATE_TOP = 0.16; // y of the food surface inside the plate well
 const PLATE_RADIUS = 2.95; // plate + a margin for its shadow
 export const MAX_ITEMS = 9;
@@ -22,27 +22,6 @@ const HOME_ELEV = 0.72;   // camera elevation above the table, radians (~41 deg)
 const ITEM_ELEV = 0.6;
 const TOTALS_ELEV = 0.78;
 const LOOK_Y = 0.3;
-
-/* ------------------------------------------------------------------ layout */
-
-/** Slot positions on the plate for n items. Items must stay inside the flat part of the well (radius ~2.05). */
-const USABLE = 2.05;
-function layoutSlots(n) {
-  if (n === 0) return [];
-  if (n === 1) return [{ x: 0, z: 0, r: 1.7 }];
-  const ring = n <= 6 ? n : n - 1;
-  const sin = Math.sin(Math.PI / ring);
-  // Slots may overlap by ~5%: the models are irregular, so their circles are not fully filled.
-  const R = USABLE / (1 + 1.05 * sin);
-  const r = 1.05 * R * sin;
-  const slots = [];
-  for (let i = 0; i < ring; i++) {
-    const a = -Math.PI / 2 + (i / ring) * TAU;
-    slots.push({ x: Math.cos(a) * R, z: Math.sin(a) * R, r });
-  }
-  if (n > 6) slots.unshift({ x: 0, z: 0, r: Math.min(0.95, R - r) });
-  return slots;
-}
 
 const easeOutBack = (t) => 1 + 2.5 * (t - 1) ** 3 + 1.5 * (t - 1) ** 2;
 const easeOutCubic = (t) => 1 - (1 - t) ** 3;

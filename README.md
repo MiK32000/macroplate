@@ -18,8 +18,8 @@ Everything is one page. Home is in the middle and the other screens sit around i
 | --- | --- | --- | --- |
 | left arrow | swipe right | Settings: theme, accent, plate and background, spin, daily calorie limit, default serving sizes, swipe direction, week start | right arrow (swipe left) |
 | right arrow | swipe left | Calendar: month by default; **+** zooms to a week, **−** zooms out to the year; ring per day vs. your calorie limit; faded days have no records; plan a meal across a span of days | left arrow (swipe right) |
-| up arrow | swipe down | Item macros: the plate drops to the lower half and the camera turns and zooms to one food at a time. Left/right arrows (or swipes) step through the foods | down arrow (swipe up) |
-| down arrow | swipe up | Totals: calories against your limit, protein/carbs/fat split, then two tabs: **On the plate** (per-food breakdown) and **Vitamins & minerals**. Left arrow shows the foods, right arrow shows the vitamins and minerals (swipe right / left in "Drag the page" mode) | up arrow (swipe down) |
+| up arrow | swipe down | Item macros: the plate drops to the lower half and the camera turns and zooms to one food at a time. Right arrow (swipe left) shows the next food, left arrow (swipe right) the one before, and the plate turns the same way: the next food arrives from the right | down arrow (swipe up) |
+| down arrow | swipe up | Totals: calories against your limit, protein/carbs/fat split, then two tabs: **On the plate** (per-food breakdown) and **Vitamins & minerals**. Left arrow shows the foods, right arrow shows the vitamins and minerals (swipe right / left in "Drag the page" mode); the content slides across and the card grows or shrinks smoothly, with the tabs staying put | up arrow (swipe down) |
 
 - `Esc` goes home from any screen (inside a text box it first leaves the box). Arrow keys are ignored while you are typing in a field.
 - On the plate itself a slow drag turns the plate; a quick flick changes screen.
@@ -195,6 +195,7 @@ Any host that runs Node 22.13+ works: run `npm ci` then `npm start`, set `HOST=0
 | Voice: phrase parser (pure, tested), browser speech wrapper, dialog and review screen | `public/js/voice-parse.js`, `public/js/speech.js`, `public/js/voice-view.js` |
 | Food/restaurant lookup (USDA client, cache, rate limit) | `server/lookup.js`, `server/routes/lookup.js` |
 | 3D scene: plate, camera moves, focus on one food | `public/js/plate.js` |
+| Where each food sits on the plate (food 1 at the back, the rest counter-clockwise, so "next" is to the right) | `public/js/plate-layout.js` (tested) |
 | Procedural 3D food models | `public/js/food-models.js` |
 | Food catalogue (nutrition per 100 g, which 3D model each food uses) | `public/js/foods.js` |
 | Vitamins and minerals: nutrient list, Daily Values, totals; the built-in foods' values | `public/js/nutrients.js`, `public/js/preset-micros.js` |

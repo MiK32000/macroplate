@@ -185,20 +185,80 @@ export function scrollToTop(view) {
 
 /* ------------------------------------------------------------------- totals */
 
+const TAB_ORDER = ['foods', 'micros'];   // left to right
+const EASE = 'cubic-bezier(0.22, 0.8, 0.24, 1)';
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+let swapToken = 0;
+
+/** The two tab buttons live outside the swapped content, so they stay put (and keep focus) while it changes. */
+function totalsTabs() {
+  const tabs = $('#totals-tabs');
+  if (!tabs.childElementCount) {
+    for (const id of TAB_ORDER) tabs.append(h('button', { type: 'button', class: 'seg', 'data-tab': id, onclick: () => setTotalsTab(id) }));
+  }
+  return tabs;
+}
+
+/**
+ * Rebuilds #totals-body with `render`, easing from the old content to the new instead of cutting:
+ * a copy of the old content slides away while the new slides in from the side its tab is on, and
+ * the card grows or shrinks to fit (the plate above follows along). `direction` is +1 when moving right.
+ */
+function swapTotals(render, direction) {
+  const body = $('#totals-body');
+  const card = body.parentElement;
+  const token = ++swapToken;
+  for (const old of card.querySelectorAll('.swap-ghost')) old.remove();
+  for (const running of body.getAnimations()) running.cancel();
+  if (reduceMotion.matches || !body.offsetHeight) { render(); return; }
+
+  const cardBox = card.getBoundingClientRect();
+  const before = body.getBoundingClientRect();
+  const ghost = body.cloneNode(true);
+  ghost.removeAttribute('id');
+  ghost.classList.add('swap-ghost');
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.inert = true;
+  Object.assign(ghost.style, {
+    left: `${before.left - cardBox.left - card.clientLeft}px`, top: `${before.top - cardBox.top - card.clientTop}px`,
+    width: `${before.width}px`, height: `${before.height}px`,
+  });
+  card.append(ghost);
+
+  render();
+  const after = body.getBoundingClientRect();
+
+  const slide = 28 * direction;
+  const gone = () => ghost.remove();
+  ghost.animate(
+    [{ opacity: 1, transform: 'translateX(0)' }, { opacity: 0, transform: `translateX(${-slide}px)` }],
+    { duration: 200, easing: 'ease-in', fill: 'forwards' },
+  ).finished.then(gone, gone);
+  body.animate(
+    [{ opacity: 0, transform: `translateX(${slide}px)` }, { opacity: 1, transform: 'translateX(0)' }],
+    { duration: 300, delay: 60, easing: EASE, fill: 'backwards' },
+  );
+  if (Math.abs(after.height - before.height) > 1) {
+    Object.assign(body.style, { flex: '0 0 auto', overflow: 'hidden' });
+    const settle = () => { if (token === swapToken) { body.style.flex = ''; body.style.overflow = ''; } };
+    body.animate([{ height: `${before.height}px` }, { height: `${after.height}px` }], { duration: 320, easing: EASE })
+      .finished.then(settle, settle);
+  }
+}
+
 /** Switches between "On the plate" and "Vitamins & minerals" (a click, a left/right arrow, or a swipe). */
 function setTotalsTab(tab) {
   if (totalsTab === tab) return;
-  const hadFocus = Boolean(document.activeElement?.closest?.('.totals-tabs'));
-  totalsTab = tab;
-  renderTotals();
-  scrollToTop('totals');
-  if (hadFocus) $('.totals-tabs [aria-pressed="true"]')?.focus({ preventScroll: true });
+  const direction = TAB_ORDER.indexOf(tab) > TAB_ORDER.indexOf(totalsTab) ? 1 : -1;
+  swapTotals(() => { totalsTab = tab; renderTotals(); scrollToTop('totals'); }, direction);
   $('#nav-status').textContent = tab === 'micros' ? 'Vitamins and minerals' : 'Foods on the plate';
 }
 
 export function renderTotals() {
   const d = state.data;
   const body = clear($('#totals-body'));
+  const tabs = totalsTabs();
+  tabs.hidden = true;
   if (!d) return;
   const planned = d.mode === 'planned';
   const totals = planned ? d.next.totals : d.totals;
@@ -231,13 +291,13 @@ export function renderTotals() {
 
   if (list.length) {
     const total = totals.calories || 1;
-    const tab = (id, label) => h('button', {
-      type: 'button', class: 'seg', text: label, 'aria-pressed': String(totalsTab === id),
-      onclick: () => setTotalsTab(id),
-    });
+    tabs.hidden = false;
+    const labels = { foods: planned ? 'In this meal' : 'On the plate', micros: 'Vitamins & minerals' };
+    for (const button of tabs.children) {
+      button.textContent = labels[button.dataset.tab];
+      button.setAttribute('aria-pressed', String(totalsTab === button.dataset.tab));
+    }
     body.append(
-      h('div', { class: 'segmented totals-tabs', role: 'group', 'aria-label': 'Show' },
-        tab('foods', planned ? 'In this meal' : 'On the plate'), tab('micros', 'Vitamins & minerals')),
       totalsTab === 'micros'
         ? h('div', { class: 'micro-list' }, microRows(list))
         : h('ul', { class: 'mini-list' }, list.map((item) => h('li', {},
