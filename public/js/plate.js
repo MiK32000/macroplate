@@ -124,6 +124,7 @@ export function createPlateScene(container, { embedded = false } = {}) {
   let focusIdx = 0;
   let spin = true;
   let paused = false;
+  let onScreen = true;                  // false: still moves (so it is in step when seen again) but is not drawn
   let userDragging = false;
   let resumeSpin = 0;
   let size = { w: 1, h: 1 };
@@ -391,7 +392,7 @@ export function createPlateScene(container, { embedded = false } = {}) {
       controls.update(dt);
     }
     applyShift();
-    renderer.render(scene, camera);
+    if (onScreen) renderer.render(scene, camera);
   }
 
   function start() {
@@ -406,6 +407,15 @@ export function createPlateScene(container, { embedded = false } = {}) {
     paused = value;
     if (paused) renderer.setAnimationLoop(null);
     else start();
+  }
+
+  /**
+   * For a plate that sits lower down a page (the home page's demos): when it is scrolled out of view the
+   * scene keeps playing (foods pop in, the plate turns) but nothing is drawn, so it costs almost nothing and
+   * is exactly where it should be when scrolled back to. setPaused() instead stops it altogether.
+   */
+  function setOnScreen(value) {
+    onScreen = value;
   }
 
   function dispose() {
@@ -423,7 +433,7 @@ export function createPlateScene(container, { embedded = false } = {}) {
   }
 
   return {
-    setItems, focusItem, setMode, setLayout, setAppearance, setPaused, dispose,
+    setItems, focusItem, setMode, setLayout, setAppearance, setPaused, setOnScreen, dispose,
     get itemCount() { return entries.length; },
   };
 }

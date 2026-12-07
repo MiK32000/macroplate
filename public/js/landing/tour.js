@@ -77,7 +77,8 @@ function art(view, plateItems) {
   }))];
 }
 
-export function initTour() {
+/** `seen`: settles the first time the tour is on screen. The route starts then and never pauses again. */
+export function initTour({ seen = Promise.resolve() } = {}) {
   const map = document.querySelector('#tour-map');
   if (!map) return;
   const focus = map.querySelector('#tour-focus');
@@ -148,13 +149,13 @@ export function initTour() {
 
   let step = 0;
   let timer = 0;
-  let visible = false;
   let heldUntil = 0;
 
+  // A visitor's click holds the route still for a while; otherwise it goes round for as long as the page is open.
   function pauseAuto() { heldUntil = Date.now() + PAUSE_AFTER_CLICK_MS; }
 
   function tick() {
-    if (visible && Date.now() >= heldUntil && !reduceMotion()) {
+    if (Date.now() >= heldUntil && !reduceMotion()) {
       step = (step + 1) % ROUTE.length;
       goTo(ROUTE[step]);
     }
@@ -162,9 +163,8 @@ export function initTour() {
   }
 
   goTo('home');
-  new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; }, { threshold: 0.3 }).observe(map);
   window.addEventListener('resize', placeFocus);
   new ResizeObserver(placeFocus).observe(map);
-  timer = setTimeout(tick, STEP_MS);
+  seen.then(() => { timer = setTimeout(tick, STEP_MS); }); // the first step is a full beat after it is first seen
   return { stop() { clearTimeout(timer); } };
 }

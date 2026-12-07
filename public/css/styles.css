@@ -343,6 +343,17 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .bg-chip[data-bg="meadow"] { background: linear-gradient(135deg, #eaf5e4, #cfe5c3); }
 .bg-chip[data-bg="plain"] { background: var(--bg); }
 
+/* Quick looks: one tap sets the theme, accent, background and plate together (Settings and the home page). */
+.presets { display: flex; flex-wrap: wrap; gap: 8px; }
+.preset {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px 0 8px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--surface-2); color: var(--ink); font-weight: 650; font-size: 0.88rem; cursor: pointer; transition: background-color 0.15s, transform 0.12s, border-color 0.15s;
+}
+.preset:hover { background: var(--bg); }
+.preset:active { transform: scale(0.97); }
+.preset[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.preset i { width: 24px; height: 24px; border-radius: 50%; background: linear-gradient(135deg, var(--a), var(--b)); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15); }
+
 .look-preview { position: relative; height: 112px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 16px; background: radial-gradient(120% 90% at 50% 38%, var(--hero-1), var(--hero-2)); }
 .look-plate { position: relative; width: 84px; height: 84px; border-radius: 50%; background: radial-gradient(circle, var(--plate, #fbfaf6) 0 62%, var(--rim, #2e7d5b) 63% 69%, var(--plate, #fbfaf6) 70%); box-shadow: 0 8px 16px rgb(0 0 0 / 0.2); }
 .look-food { position: absolute; width: 20px; height: 20px; border-radius: 50%; }

@@ -116,7 +116,10 @@ h2 { font-size: clamp(1.7rem, 3.6vw, 2.5rem); line-height: 1.15; letter-spacing:
   .macro-panel .macro-row { grid-template-columns: 50px 40px minmax(0, 1fr) 32px; gap: 6px; font-size: 0.85rem; }
 }
 
-.food-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; min-height: 34px; }
+/* Room for two rows of chips is kept even when there is one, so the card (and the page around it) does not
+   change height each time a meal changes. */
+.food-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; min-height: 70px; } /* (hero-demo.js measures the real room needed) */
+@media (max-width: 520px) { .food-chips { min-height: 106px; } }
 .food-chips li {
   display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px 5px 9px; border-radius: 999px;
   background: var(--surface); border: 1px solid var(--line); font-size: 0.8rem; font-weight: 650;
@@ -126,9 +129,10 @@ h2 { font-size: clamp(1.7rem, 3.6vw, 2.5rem); line-height: 1.15; letter-spacing:
 
 /* The flat plate drawing (tour tiles, the picture when WebGL is missing, the closing call to action) */
 .fp-shadow { fill: rgb(0 0 0 / 0.14); }
-.fp-dish { fill: #fbfaf6; }
-.fp-rim { stroke: var(--accent); }
-.fp-well { fill: #f1eee6; }
+/* (--fp-* are set on <html> when a visitor picks a plate style in "make it yours"; until then: the classic plate) */
+.fp-dish { fill: var(--fp-dish, #fbfaf6); }
+.fp-rim { stroke: var(--fp-rim, var(--accent)); }
+.fp-well { fill: var(--fp-well, #f1eee6); }
 .flat-plate { overflow: visible; }
 .cta-plate .fp-food, .stage-plate .fp-food { animation: bob 4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 .cta-plate .fp-food:nth-of-type(2n), .stage-plate .fp-food:nth-of-type(2n) { animation-delay: -1.3s; }
@@ -147,8 +151,12 @@ h2 { font-size: clamp(1.7rem, 3.6vw, 2.5rem); line-height: 1.15; letter-spacing:
   flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; width: 118px; padding: 10px 8px 12px;
   border-radius: 22px; background: var(--surface); border: 1px solid var(--line);
 }
-.food-card img { width: 92px; height: 92px; object-fit: contain; animation: bob 4.5s ease-in-out infinite; animation-delay: calc(var(--i, 0) * -0.6s); }
-.food-card span { font-size: 0.78rem; font-weight: 650; color: var(--muted); text-align: center; line-height: 1.2; }
+/* The picture slot is there from the start (a soft disc), so the strip never changes size when the 3D picture arrives. */
+.food-pic { position: relative; display: block; width: 92px; height: 92px; }
+.food-pic::before { content: ""; position: absolute; inset: 14px; border-radius: 50%; background: var(--surface-2); }
+.food-card img { position: relative; width: 92px; height: 92px; object-fit: contain; opacity: 0; transition: opacity 0.5s ease; animation: bob 4.5s ease-in-out infinite; animation-delay: calc(var(--i, 0) * -0.6s); }
+.food-card img.ready { opacity: 1; }
+.food-name { font-size: 0.78rem; font-weight: 650; color: var(--muted); text-align: center; line-height: 1.2; }
 
 /* ----------------------------------------------------------- section shells */
 
@@ -261,15 +269,6 @@ h2 { font-size: clamp(1.7rem, 3.6vw, 2.5rem); line-height: 1.15; letter-spacing:
 .look-controls .swatches { gap: 2px; }
 .look-controls .swatch { padding: 4px 6px; }
 .look-controls .swatch-chip { width: 34px; height: 34px; }
-.presets { display: flex; flex-wrap: wrap; gap: 8px; }
-.preset {
-  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px 0 8px; border-radius: 999px; border: 1px solid var(--line);
-  background: var(--surface-2); font-weight: 650; font-size: 0.88rem; cursor: pointer; transition: background-color 0.15s, transform 0.12s, border-color 0.15s;
-}
-.preset:hover { background: var(--bg); }
-.preset:active { transform: scale(0.97); }
-.preset[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
-.preset i { width: 24px; height: 24px; border-radius: 50%; background: linear-gradient(135deg, var(--a), var(--b)); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15); }
 .looks-note { color: var(--muted); font-size: 0.82rem; }
 
 @media (min-width: 900px) {
@@ -386,6 +385,16 @@ h2 { font-size: clamp(1.7rem, 3.6vw, 2.5rem); line-height: 1.15; letter-spacing:
   .auth-dialog[open] { animation-name: pop-in; }
   .auth-dialog.closing { animation-name: pop-out; }
 }
+
+/* Animations that belong to a section wait on their first frame until the section is first looked at
+   (first-view.js adds .running), then run for good: no pausing, no restarting, no jumping when scrolled back to. */
+[data-start-on-view]:not(.running),
+[data-start-on-view]:not(.running) *,
+[data-start-on-view]:not(.running) *::before,
+[data-start-on-view]:not(.running) *::after { animation-play-state: paused !important; }
+
+/* Picking a look cross-fades the whole page (browsers that support view transitions). */
+::view-transition-group(root) { animation-duration: 0.45s; }
 
 /* ------------------------------------------------------------------ keyframes */
 

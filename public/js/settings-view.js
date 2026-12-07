@@ -5,6 +5,7 @@ import { api } from './api.js';
 import { clear, h } from './dom.js';
 import { kcal, toast } from './format.js';
 import { CATEGORY_META, PRESETS, macrosFor, servingFor } from './foods.js';
+import { LOOKS, isLook, lookChoices } from './look-presets.js';
 import { local } from './data/local.js';
 import {
   defaultAmount, describeAmount, formatCount, optionText, presetPortions,
@@ -63,12 +64,16 @@ function section(title, description, ...children) {
     ...children);
 }
 
+/** A row of buttons, one pressed. `group.setValue(id)` moves the pressed one (a quick look changes several rows at once). */
 function segmented(label, options, value, onPick) {
   const group = h('div', { class: 'segmented', role: 'group', 'aria-label': label });
+  group.setValue = (next) => {
+    for (const b of group.children) b.setAttribute('aria-pressed', String(b.dataset.id === String(next)));
+  };
   for (const opt of options) {
-    const button = h('button', { type: 'button', class: 'seg', text: opt.label, 'aria-pressed': String(opt.id === value) });
+    const button = h('button', { type: 'button', class: 'seg', text: opt.label, 'data-id': String(opt.id), 'aria-pressed': String(opt.id === value) });
     button.addEventListener('click', () => {
-      for (const b of group.children) b.setAttribute('aria-pressed', String(b === button));
+      group.setValue(opt.id);
       onPick(opt.id);
     });
     group.append(button);
@@ -78,16 +83,37 @@ function segmented(label, options, value, onPick) {
 
 function swatches(label, options, value, onPick, paint) {
   const wrap = h('div', { class: 'swatches', role: 'group', 'aria-label': label });
+  wrap.setValue = (next) => {
+    for (const b of wrap.children) b.setAttribute('aria-pressed', String(b.dataset.id === String(next)));
+  };
   for (const opt of options) {
-    const button = h('button', { type: 'button', class: 'swatch', 'aria-pressed': String(opt.id === value), 'aria-label': opt.label, title: opt.label,
+    const button = h('button', { type: 'button', class: 'swatch', 'data-id': String(opt.id), 'aria-pressed': String(opt.id === value), 'aria-label': opt.label, title: opt.label,
       onclick: () => {
-        for (const b of wrap.children) b.setAttribute('aria-pressed', String(b === button));
+        wrap.setValue(opt.id);
         onPick(opt.id);
       } },
     h('span', { class: 'swatch-chip' }), h('span', { class: 'swatch-label', text: opt.label }));
     paint(button.firstChild, opt);
     wrap.append(button);
   }
+  return wrap;
+}
+
+/** The quick looks: tap one to set theme, accent, background and plate together. `sync()` marks the one in use. */
+function quickLooks(onPick) {
+  const wrap = h('div', { class: 'presets', role: 'group', 'aria-label': 'Quick looks' });
+  for (const look of LOOKS) {
+    const dot = h('i');
+    dot.style.setProperty('--a', PLATE_STYLES[look.plate].rim);
+    dot.style.setProperty('--b', PLATE_STYLES[look.plate].plate);
+    const button = h('button', { type: 'button', class: 'preset', 'data-look': look.name, 'aria-pressed': 'false' }, dot, look.name);
+    button.addEventListener('click', () => onPick(look));
+    wrap.append(button);
+  }
+  wrap.sync = () => {
+    LOOKS.forEach((look, i) => wrap.children[i].setAttribute('aria-pressed', String(isLook(look, state.settings))));
+  };
+  wrap.sync();
   return wrap;
 }
 
@@ -254,25 +280,38 @@ export function renderSettings() {
   const search = h('input', { class: 'input', type: 'search', placeholder: 'Search foods…', autocomplete: 'off', 'aria-label': 'Search foods' });
   search.addEventListener('input', () => servings.filter(search.value.trim().toLowerCase()));
 
+  // Any change of look (one choice, or a whole quick look) leaves the previews and the pressed buttons agreeing.
+  const quick = quickLooks((look) => {
+    change(lookChoices(look));
+    themeRow.setValue(state.settings.theme);
+    accentRow.setValue(state.settings.accent);
+    plateRow.setValue(state.settings.plate);
+    backgroundRow.setValue(state.settings.background);
+    preview.repaint();
+    quick.sync();
+  });
+  const pick = (patch) => { change(patch); preview.repaint(); quick.sync(); };
+  const themeRow = segmented('Theme', THEMES, s.theme, (theme) => pick({ theme }));
+  const accentRow = swatches('Accent color', ACCENTS, s.accent, (accent) => pick({ accent }),
+    (chip, opt) => { chip.dataset.accent = opt.id; });
+  const plateRow = swatches('Plate style', Object.entries(PLATE_STYLES).map(([id, v]) => ({ id, label: v.label })), s.plate,
+    (plate) => pick({ plate }),
+    (chip, opt) => {
+      chip.classList.add('plate-chip');
+      chip.style.setProperty('--plate', PLATE_STYLES[opt.id].plate);
+      chip.style.setProperty('--rim', PLATE_STYLES[opt.id].rim);
+    });
+  const backgroundRow = swatches('Background', BACKGROUNDS, s.background, (background) => pick({ background }),
+    (chip, opt) => { chip.classList.add('bg-chip'); chip.dataset.bg = opt.id; });
+
   body.append(
     section('Home screen', 'How the plate and the app look.',
       preview,
-      h('div', { class: 'setting' }, h('span', { class: 'field-label', text: 'Theme' }),
-        segmented('Theme', THEMES, s.theme, (theme) => change({ theme }))),
-      h('div', { class: 'setting' }, h('span', { class: 'field-label', text: 'Accent color' }),
-        swatches('Accent color', ACCENTS, s.accent, (accent) => change({ accent }),
-          (chip, opt) => { chip.dataset.accent = opt.id; })),
-      h('div', { class: 'setting' }, h('span', { class: 'field-label', text: 'Plate' }),
-        swatches('Plate style', Object.entries(PLATE_STYLES).map(([id, v]) => ({ id, label: v.label })), s.plate,
-          (plate) => { change({ plate }); preview.repaint(); },
-          (chip, opt) => {
-            chip.classList.add('plate-chip');
-            chip.style.setProperty('--plate', PLATE_STYLES[opt.id].plate);
-            chip.style.setProperty('--rim', PLATE_STYLES[opt.id].rim);
-          })),
-      h('div', { class: 'setting' }, h('span', { class: 'field-label', text: 'Background' }),
-        swatches('Background', BACKGROUNDS, s.background, (background) => change({ background }),
-          (chip, opt) => { chip.classList.add('bg-chip'); chip.dataset.bg = opt.id; })),
+      h('div', { class: 'setting' }, h('span', { class: 'field-label', text: 'Quick looks' }), quick),
+      h('div', { class: 'setting' }, h('span', { class: 'field-label', text: 'Theme' }), themeRow),
+      h('div', { class: 'setting' }, h('span', { class: 'field-label', text: 'Accent color' }), accentRow),
+      h('div', { class: 'setting' }, h('span', { class: 'field-label', text: 'Plate' }), plateRow),
+      h('div', { class: 'setting' }, h('span', { class: 'field-label', text: 'Background' }), backgroundRow),
       toggle('Spin the plate slowly', 'The plate turns by itself on the home screen.', s.spin, (spin) => change({ spin })),
       toggle('Show arrow buttons', 'Buttons around the plate for each screen. The arrow keys and swipes always work.', s.hints, (hints) => change({ hints }))),
 

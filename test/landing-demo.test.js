@@ -4,7 +4,10 @@ import { ACCENTS, BACKGROUNDS, PLATE_STYLES, THEMES } from '../public/js/appeara
 import {
   DAILY_LIMIT, HERO_PHRASES, TRY_PHRASES, itemsFromPhrase, totalsOf,
 } from '../public/js/landing/demo-meals.js';
-import { LOOKS, nextLook } from '../public/js/landing/look-presets.js';
+import { DEFAULT_SETTINGS, parseSettings } from '../public/js/data/settings.js';
+import { firstView } from '../public/js/landing/first-view.js';
+import { validLook } from '../public/js/landing/page-look.js';
+import { LOOKS, isLook, lookChoices, nextLook } from '../public/js/look-presets.js';
 import { eraseFrom, typeInto, wait } from '../public/js/landing/typewriter.js';
 
 describe('home page demo: sentences become plates', () => {
@@ -83,6 +86,79 @@ describe('home page demo: looks', () => {
   test('the cycle wraps around', () => {
     assert.equal(nextLook(0), 1);
     assert.equal(nextLook(LOOKS.length - 1), 0);
+  });
+
+  test('every quick look saves as real settings, unchanged', () => {
+    for (const look of LOOKS) {
+      const choices = lookChoices(look);
+      assert.deepEqual(Object.keys(choices).sort(), ['accent', 'background', 'plate', 'theme']);
+      const saved = parseSettings(choices); // the same check the device applies to saved settings
+      assert.deepEqual(lookChoices(saved), choices, look.name);
+    }
+  });
+
+  test('a quick look is recognised in the settings it set, and only that one', () => {
+    for (const look of LOOKS) {
+      const settings = { ...DEFAULT_SETTINGS, ...lookChoices(look) };
+      assert.deepEqual(LOOKS.filter((other) => isLook(other, settings)).map((l) => l.name), [look.name]);
+      assert.ok(!isLook(look, { ...settings, accent: settings.accent === 'green' ? 'blue' : 'green' }), 'one changed choice');
+    }
+    assert.equal(isLook(LOOKS[0], DEFAULT_SETTINGS), false, 'the default settings are not a quick look');
+    assert.equal(isLook(LOOKS[0], null), false);
+  });
+});
+
+describe('home page: the look picked on the page', () => {
+  test('only looks made of choices the app offers are accepted', () => {
+    for (const look of LOOKS) assert.ok(validLook(look), look.name);
+    assert.ok(!validLook(null));
+    assert.ok(!validLook({ ...LOOKS[0], theme: 'neon' }));
+    assert.ok(!validLook({ ...LOOKS[0], accent: 'teal' }));
+    assert.ok(!validLook({ ...LOOKS[0], background: 'space' }));
+    assert.ok(!validLook({ ...LOOKS[0], plate: 'gold' }));
+    assert.ok(!validLook({ ...LOOKS[0], plate: 'toString' }), 'inherited names are not plates');
+  });
+});
+
+describe('home page: first look', () => {
+  const realObserver = globalThis.IntersectionObserver;
+  const realWindow = globalThis.window;
+  let watching;
+
+  const install = () => {
+    watching = [];
+    globalThis.window = { IntersectionObserver: true };
+    globalThis.IntersectionObserver = class {
+      constructor(callback, options) { this.callback = callback; this.options = options; watching.push(this); }
+      observe(el) { this.el = el; }
+      disconnect() { this.done = true; }
+    };
+  };
+  const restore = () => {
+    globalThis.IntersectionObserver = realObserver;
+    globalThis.window = realWindow;
+  };
+
+  test('waits for the element to be on screen, then settles once and stops watching', async () => {
+    install();
+    try {
+      let settled = false;
+      const promise = firstView({ id: 'x' }, { threshold: 0.3 }).then(() => { settled = true; });
+      assert.equal(watching[0].options.threshold, 0.3);
+      watching[0].callback([{ isIntersecting: false }]);
+      await Promise.resolve();
+      assert.equal(settled, false, 'still off screen');
+      watching[0].callback([{ isIntersecting: true }]);
+      await promise;
+      assert.equal(settled, true);
+      assert.equal(watching[0].done, true, 'no longer watching: it never starts over');
+    } finally {
+      restore();
+    }
+  });
+
+  test('settles at once when there is nothing to watch', async () => {
+    await firstView(null);
   });
 });
 

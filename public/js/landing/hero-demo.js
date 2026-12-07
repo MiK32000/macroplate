@@ -1,6 +1,8 @@
 // The live demo in the home page's hero: a sentence is typed (or dictated), goes through the app's own
 // voice parser, the foods drop onto the real 3D plate, and the calories and macros count up beside it.
 // It plays a day of meals by itself; the moment a visitor touches the box it becomes theirs to type in.
+// The plate is made as soon as the page loads; the day of meals begins the first time the demo is looked
+// at (`seen`) and then never pauses, on screen or off.
 
 import { h } from '../dom.js';
 import { colorOf } from '../format.js';
@@ -8,6 +10,7 @@ import {
   DAILY_LIMIT, HERO_PHRASES, TRY_PHRASES, itemsFromPhrase, totalsOf,
 } from './demo-meals.js';
 import { flatPlate } from './flat-plate.js';
+import { onPageLook } from './page-look.js';
 import { eraseFrom, typeInto, wait } from './typewriter.js';
 
 const RING_LENGTH = 2 * Math.PI * 52;
@@ -29,11 +32,16 @@ async function createView(box) {
   }
   return {
     setItems(items) { box.replaceChildren(flatPlate(items, { label: 'A plate with the foods typed below' })); },
-    setPaused() {},
+    setAppearance() {}, setOnScreen() {}, setPaused() {},
   };
 }
 
-export async function initHeroDemo() {
+/**
+ * `seen`: settles the first time the demo is on screen. `mayStart`: settles when the page's other heavy
+ * start-up work (the other 3D plate) is done, so that work happens while nothing is moving, not mid-sentence.
+ * The self-playing day begins when both have settled.
+ */
+export async function initHeroDemo({ seen = Promise.resolve(), mayStart = Promise.resolve() } = {}) {
   const stage = $('#demo');
   if (!stage) return;
   const input = $('#say-input');
@@ -51,8 +59,10 @@ export async function initHeroDemo() {
 
   const view = await createView($('#hero-plate'));
 
-  // Draw only while the demo is on screen.
-  new IntersectionObserver(([entry]) => view.setPaused(!entry.isIntersecting), { threshold: 0.05 }).observe(stage);
+  // Out of sight the plate keeps playing but is not drawn, so it is in step again when scrolled back to.
+  new IntersectionObserver(([entry]) => view.setOnScreen?.(entry.isIntersecting), { rootMargin: '120px 0px' }).observe(stage);
+  // If the visitor picked a look further down, the plate here wears that plate style too.
+  onPageLook((look) => view.setAppearance?.({ plate: look.plate, spin: true }));
 
   /* ----------------------------------------------------------- showing a plate */
 
@@ -98,13 +108,38 @@ export async function initHeroDemo() {
       m.pct.textContent = items.length ? `${Math.round(share * 100)}%` : '0%';
     }
 
-    chips.replaceChildren(...items.map((item, i) => h('li', { style: { '--i': String(i) } },
-      h('i', { class: 'dot', style: { '--dot': colorOf(item) } }),
-      item.name, h('small', { text: `${item.calories} kcal` }))));
+    chips.replaceChildren(...chipNodes(items));
+  }
+
+  const chipNodes = (items) => items.map((item, i) => h('li', { style: { '--i': String(i) } },
+    h('i', { class: 'dot', style: { '--dot': colorOf(item) } }),
+    item.name, h('small', { text: `${item.calories} kcal` })));
+
+  /**
+   * Keeps room for the tallest set of chips any of the sentences below will make (it depends on the width
+   * of the screen), so the card, and the page around it, never changes height as the meals change.
+   */
+  function reserveChipRoom() {
+    const before = [...chips.childNodes];
+    chips.style.removeProperty('min-height');
+    let tallest = 0;
+    for (const phrase of [...HERO_PHRASES, ...TRY_PHRASES]) {
+      chips.replaceChildren(...chipNodes(itemsFromPhrase(phrase).items));
+      tallest = Math.max(tallest, chips.offsetHeight);
+    }
+    chips.replaceChildren(...before);
+    chips.style.setProperty('min-height', `${tallest}px`);
   }
 
   const empty = { items: [], meal: null, unknown: [] };
   show(empty);
+  reserveChipRoom();
+  let reservedFor = stage.clientWidth;
+  new ResizeObserver(() => {
+    if (Math.abs(stage.clientWidth - reservedFor) < 2) return;
+    reservedFor = stage.clientWidth;
+    reserveChipRoom();
+  }).observe(stage);
 
   /* ------------------------------------------------------------------ the sentence box */
 
@@ -196,20 +231,19 @@ export async function initHeroDemo() {
   input.addEventListener('pointerdown', stopAuto);
   form.addEventListener('submit', (event) => { event.preventDefault(); showTyped(input.value); input.blur(); });
 
-  const tryBox = $('#try-buttons');
-  for (const phrase of TRY_PHRASES) {
-    tryBox.append(h('button', {
-      class: 'try-btn', type: 'button', text: phrase,
-      onclick: async () => {
-        stopAuto();
-        clearTimeout(debounce);
-        input.value = '';
-        typing(true);
-        await typeInto(input, phrase, { cps: 70, instant: reduceMotion() });
-        typing(false);
-        showTyped(phrase);
-      },
-    }));
+  // The three buttons are in the page itself (so the card is its full size from the first paint); their
+  // wording is the TRY_PHRASES list, which a test keeps in step with the page.
+  for (const button of document.querySelectorAll('#try-buttons .try-btn')) {
+    const phrase = button.textContent.trim();
+    button.addEventListener('click', async () => {
+      stopAuto();
+      clearTimeout(debounce);
+      input.value = '';
+      typing(true);
+      await typeInto(input, phrase, { cps: 70, instant: reduceMotion() });
+      typing(false);
+      showTyped(phrase);
+    });
   }
 
   replay.addEventListener('click', autoplay);
@@ -220,6 +254,9 @@ export async function initHeroDemo() {
     show(itemsFromPhrase(HERO_PHRASES[0]));
     replay.hidden = true;
   } else {
-    autoplay();
+    Promise.all([seen, mayStart]).then(() => {
+      // (A visitor who already started typing keeps the box.)
+      if (!input.value && document.activeElement !== input) autoplay();
+    });
   }
 }

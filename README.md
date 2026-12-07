@@ -19,6 +19,16 @@ background and plate you can change, and an animation of what stays on your devi
 (only a hash of your email, a hash of your password, and a random account id). Everything honours
 "reduce motion", and if WebGL is unavailable the plates are drawn flat instead.
 
+- **Whatever you pick in "Make it yours" changes the whole page**, not just the phone: light or dark, accent color,
+  background and plate style (including the hero's 3D plate), one at a time or with a quick look. The page keeps it
+  for the tab; it never touches the look saved in the app. Until you pick something the phone cycles through the quick looks.
+- **Animations start when you first look at them, and then never stop.** Everything is built while the page loads (one
+  piece at a time, so nothing stalls), each demo begins from its first frame the first time its section is on screen,
+  and from then on keeps playing whether or not it is in view, so scrolling back finds it where it would be, not
+  restarting or jumping. The one thing skipped off-screen is drawing the 3D canvases (nobody can see that).
+  Every section also has its full size from the first paint (placeholders where pictures or controls arrive later), so
+  nothing on the page moves while the demos load or play (`test/pages.test.js` checks the markup for this).
+
 ## Getting around
 
 Everything is one page. Home is in the middle and the other screens sit around it:
@@ -31,7 +41,7 @@ Everything is one page. Home is in the middle and the other screens sit around i
 
 | Key | Swipe (default: drag the page) | From home | Coming back |
 | --- | --- | --- | --- |
-| left arrow | swipe right | Settings: theme, accent, plate and background, spin, daily calorie limit, default serving sizes, swipe direction, week start | right arrow (swipe left) |
+| left arrow | swipe right | Settings: **quick looks** (Meadow, Midnight, Sunrise, Orchid, Blush: one tap sets theme, accent, plate and background together), theme, accent, plate and background on their own, spin, daily calorie limit, default serving sizes, swipe direction, week start | right arrow (swipe left) |
 | right arrow | swipe left | Calendar: month by default; **+** zooms to a week, **−** zooms out to the year; ring per day vs. your calorie limit; faded days have no records; plan a meal across a span of days | left arrow (swipe right) |
 | up arrow | swipe down | Item macros: the plate drops to the lower half and the camera turns and zooms to one food at a time. Right arrow (swipe left) shows the next food, left arrow (swipe right) the one before, and the plate turns the same way: the next food arrives from the right | down arrow (swipe up) |
 | down arrow | swipe up | Totals: calories against your limit, protein/carbs/fat split, then two tabs: **On the plate** (per-food breakdown) and **Vitamins & minerals**. Left arrow shows the foods, right arrow shows the vitamins and minerals (swipe right / left in "Drag the page" mode); the content slides across and the card grows or shrinks smoothly, with the tabs staying put | up arrow (swipe down) |
@@ -204,7 +214,9 @@ Any host that runs Node 22.13+ works: run `npm ci` then `npm start`, set `HOST=0
 | Home page: boot, scroll reveal, signed-in state | `public/js/landing.js` |
 | Log in / Sign up / QR code pop-up (animation, Back button, `/#login`, forms) | `public/js/landing/auth-dialog.js` |
 | QR code maker (byte mode, error correction M, versions 1-10; drawn on the device, no outside service; tested against the standard's worked example and a decoder) | `public/js/landing/qr-code.js`, `test/qr-code.test.js` |
-| Home page demos: self-playing meal and typing, tour, look customiser, food gallery, flat plate drawing | `public/js/landing/hero-demo.js`, `demo-meals.js` (pure, tested), `typewriter.js`, `tour.js`, `look-demo.js`, `look-presets.js`, `food-gallery.js`, `flat-plate.js` |
+| Home page demos: self-playing meal and typing, tour, look customiser, food gallery, flat plate drawing | `public/js/landing/hero-demo.js`, `demo-meals.js` (pure, tested), `typewriter.js`, `tour.js`, `look-demo.js`, `food-gallery.js`, `flat-plate.js` |
+| Home page: wait for the first look, then keep running (`firstView`, `[data-start-on-view]`); the look picked for the whole page | `public/js/landing/first-view.js`, `page-look.js`, `public/css/site.css` |
+| Quick looks (the five presets) used by Settings and the home page | `public/js/look-presets.js` (pure, tested) |
 | Remembers your theme and colours so the home page and the app match | `public/js/appearance.js` |
 | Moving between screens: arrow keys, swipes, slide transitions, Back button | `public/js/nav.js` |
 | Item macros and plate totals screens | `public/js/plate-views.js` |

@@ -82,7 +82,11 @@
           <p class="say-hint" id="say-hint">This is the same voice entry you get in the app.</p>
           <div class="try-row">
             <span class="try-label">Try</span>
-            <span class="try-buttons" id="try-buttons"></span>
+            <span class="try-buttons" id="try-buttons">
+              <button class="try-btn" type="button">two eggs and toast</button>
+              <button class="try-btn" type="button">pizza and a cola</button>
+              <button class="try-btn" type="button">pasta and a salad</button>
+            </span>
             <button class="btn-link" id="demo-replay" type="button" hidden>Replay the demo</button>
           </div>
 
@@ -106,7 +110,7 @@
     </section>
 
     <!-- ================================== Foods gallery ================================== -->
-    <section class="gallery" id="foods" aria-labelledby="foods-title" hidden>
+    <section class="gallery" id="foods" aria-labelledby="foods-title" data-start-on-view>
       <div class="wrap">
         <h2 class="gallery-title" id="foods-title">From a banana to a Big Mac, every food gets its own 3D model</h2>
       </div>
@@ -149,7 +153,7 @@
         <div class="section-head reveal">
           <p class="eyebrow">Make it yours</p>
           <h2 id="looks-heading">Your plate, your colors</h2>
-          <p class="sub">Light or dark, five accents, five backgrounds, five plates. Tap anything and the app changes right here.</p>
+          <p class="sub">Light or dark, five accents, five backgrounds, five plates, plus quick looks that set them all at once. Tap anything and this whole page changes with it, just as the app does.</p>
         </div>
         <div class="looks-grid reveal">
           <div class="phone-wrap">
@@ -188,7 +192,7 @@
     </section>
 
     <!-- ================================== Privacy ================================== -->
-    <section class="band privacy" id="privacy" aria-labelledby="privacy-heading">
+    <section class="band privacy" id="privacy" aria-labelledby="privacy-heading" data-start-on-view>
       <div class="wrap">
         <div class="section-head reveal">
           <p class="eyebrow">Private by design</p>
@@ -287,7 +291,7 @@
     </section>
 
     <!-- ================================== Call to action ================================== -->
-    <section class="cta" id="start" aria-labelledby="cta-heading">
+    <section class="cta" id="start" aria-labelledby="cta-heading" data-start-on-view>
       <div class="wrap cta-inner reveal">
         <div class="cta-plate" id="cta-plate" aria-hidden="true"></div>
         <h2 id="cta-heading">Ready for your first plate?</h2>

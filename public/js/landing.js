@@ -1,18 +1,25 @@
-// The home page (/). It starts each demo on its own, so one failing (an old browser, no WebGL) never
-// takes the others down, and it shows "Open your plate" instead of Log in / Sign up when you are
-// already signed in. No analytics, no third-party requests: everything here comes from this site.
+// The home page (/). Every demo is made as soon as the page loads (one piece at a time, so nothing stalls),
+// waits for the first time it is looked at, begins from its first frame, and from then on keeps running
+// whether or not it is in view, so scrolling around never finds an animation restarting or jumping.
+// Each demo starts on its own, so one failing (an old browser, no WebGL) never takes the others down.
+// The page shows "Open your plate" instead of Log in / Sign up when you are already signed in.
+// No analytics, no third-party requests: everything here comes from this site.
 
 import { api } from './api.js';
 import { applyRememberedLook } from './appearance.js';
 import { initAuthDialog } from './landing/auth-dialog.js';
+import { firstView, startSectionsOnView } from './landing/first-view.js';
 import { flatPlate } from './landing/flat-plate.js';
+import { initFoodGallery } from './landing/food-gallery.js';
 import { itemsFromPhrase } from './landing/demo-meals.js';
+import { restorePageLook } from './landing/page-look.js';
 
 const $ = (selector) => document.querySelector(selector);
 const all = (selector) => [...document.querySelectorAll(selector)];
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 applyRememberedLook();
+restorePageLook(); // a look picked earlier in this tab (in "make it yours") covers the page
 
 const auth = initAuthDialog();
 
@@ -76,36 +83,58 @@ function initHashDemo() {
   const flow = $('#flow');
   if (!el || !flow || reduceMotion) return;
   const final = el.textContent;
-  let timer = 0;
-  new IntersectionObserver(([entry]) => {
-    clearInterval(timer);
-    if (!entry.isIntersecting) return;
+  firstView(flow, { threshold: 0.25 }).then(() => {
     scramble(el, final);
-    timer = setInterval(() => scramble(el, final), 7000);
-  }, { threshold: 0.4 }).observe(flow);
+    setInterval(() => scramble(el, final), 7000);
+  });
 }
 initHashDemo();
 
 /* ----------------------------------------------------------- the demos */
 
+// CSS animations (the scrolling foods, the privacy picture, the closing plate) wait on their first frame
+// until their section is first looked at, then run for good.
+startSectionsOnView();
+
+// The strip of foods takes its place in the page at once; its 3D pictures are drawn below, in turn.
+const gallery = initFoodGallery();
+
+const seen = {
+  hero: firstView($('#demo'), { threshold: 0.2 }),
+  tour: firstView($('#tour-map'), { threshold: 0.3 }),
+  looks: firstView($('#look-phone'), { threshold: 0.3 }),
+};
+
 function safely(name, load) {
-  load().catch((err) => console.warn(`${name} did not start`, err));
+  return load().catch((err) => console.warn(`${name} did not start`, err));
 }
 
-safely('hero demo', async () => (await import('./landing/hero-demo.js')).initHeroDemo());
-safely('tour', async () => (await import('./landing/tour.js')).initTour());
-safely('food gallery', async () => (await import('./landing/food-gallery.js')).initFoodGallery());
+/** A short pause for the browser to draw some frames, then a quiet moment: heavy pieces go one at a time. */
+const settle = () => new Promise((resolve) => {
+  setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(resolve, { timeout: 800 }) : resolve()), 250);
+});
+const after = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// The phone's 3D plate is made when the section is about to scroll into view.
-const looks = $('#looks');
-if (looks) {
-  const observer = new IntersectionObserver(([entry]) => {
-    if (!entry.isIntersecting) return;
-    observer.disconnect();
-    safely('look demo', async () => (await import('./landing/look-demo.js')).initLookDemo());
-  }, { rootMargin: '500px 0px' });
-  observer.observe(looks);
+async function loadDemos() {
+  // The tour and the look controls are plain page parts: built at once, so every section has its full size
+  // from the start and nothing moves later. The 3D pieces (hero plate, phone plate, food pictures) are made
+  // one after another, so none of them hitches another, or the page, while it is being made. The hero's
+  // self-playing day waits for the two plates (up to 3 seconds), so their set-up never lands mid-sentence.
+  let platesBuilt;
+  const heroMayStart = Promise.race([new Promise((resolve) => { platesBuilt = resolve; }), after(3000)]);
+
+  safely('tour', async () => (await import('./landing/tour.js')).initTour({ seen: seen.tour }));
+  const hero = safely('hero demo', async () => (await import('./landing/hero-demo.js'))
+    .initHeroDemo({ seen: seen.hero, mayStart: heroMayStart }));
+  const looks = safely('look demo', async () => (await import('./landing/look-demo.js'))
+    .initLookDemo({ seen: seen.looks, load3d: hero.then(settle) }));
+  await hero;
+  await looks;
+  platesBuilt();
+  await settle();
+  await gallery.loadPictures(); // one picture per frame: small slices of work, not one long one
 }
+loadDemos();
 
 // The closing picture is a flat plate, so it costs nothing to draw.
 const cta = $('#cta-plate');

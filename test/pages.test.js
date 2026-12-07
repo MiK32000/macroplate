@@ -5,6 +5,7 @@ import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { createApp, importMapHashes, ROOT } from '../server/app.js';
 import { openDb } from '../server/db.js';
+import { TRY_PHRASES } from '../public/js/landing/demo-meals.js';
 
 // The pages themselves: the home page (/), the app (/app/), and what they are allowed to load.
 
@@ -49,6 +50,22 @@ describe('pages', () => {
     assert.match(html, /id="panel-qr"/);
     assert.match(html, /id="qr-box"/);
     assert.match(html, /id="qr-link"/);
+  });
+
+  test('the home page holds its places from the first paint, so nothing moves when the demos load', async () => {
+    const html = await (await fetch(`${base}/`)).text();
+    // The food strip is in the layout from the start (its pictures arrive later), not hidden until they do.
+    assert.match(html, /<section class="gallery" id="foods"[^>]*data-start-on-view>/);
+    assert.ok(!/<section class="gallery" id="foods"[^>]*\shidden/.test(html), 'the food strip is hidden until its pictures load');
+    // Sections whose CSS animations wait for a first look.
+    for (const id of ['foods', 'privacy', 'start']) assert.match(html, new RegExp(`id="${id}"[^>]*data-start-on-view`), id);
+    // The "Try" buttons are in the page itself (the hero card does not grow when JS adds them) and say what the demo plays.
+    const buttons = [...html.matchAll(/<button class="try-btn" type="button">([^<]+)<\/button>/g)].map((m) => m[1]);
+    assert.deepEqual(buttons, TRY_PHRASES);
+    const css = read(path.join(PUBLIC, 'css', 'site.css'));
+    assert.match(css, /\[data-start-on-view\]:not\(\.running\)[\s\S]*animation-play-state: paused/);
+    // .live is the "LIVE DEMO" badge's style: sections must not be given that class.
+    assert.ok(!read(path.join(PUBLIC, 'js', 'landing', 'first-view.js')).includes("classList.add('live')"));
   });
 
   test('the app lives at /app/ (and /app goes there), and no longer holds the sign-in form', async () => {

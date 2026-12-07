@@ -1,6 +1,8 @@
 // The strip of 3D foods under the hero. Each model is drawn once, with the same builder the plate uses,
 // into a small transparent picture; the strip then scrolls those pictures (cheap, and no extra live
-// WebGL scenes). If the device cannot draw 3D, the strip is simply left out.
+// WebGL scenes). The strip itself (names, empty picture slots) is built the moment the page loads, so it
+// takes its place in the layout at once and nothing below it moves when the pictures arrive, one by one.
+// If the device cannot draw 3D, the strip is left out.
 
 import { h } from '../dom.js';
 import { PRESETS } from '../foods.js';
@@ -30,7 +32,11 @@ const FOODS = [
   preset('rice'),
 ];
 
-async function renderPictures() {
+/** Lets the browser draw a frame (so the page and its animations stay smooth between two pictures). */
+const nextFrame = () => new Promise((resolve) => (document.hidden ? setTimeout(resolve, 50) : requestAnimationFrame(() => resolve())));
+
+/** Draws each food once and hands the picture to `onPicture({ name, url })` as soon as it is ready. */
+async function renderPictures(onPicture) {
   const THREE = await import('three');
   const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
   const { buildFood } = await import('../food-models.js');
@@ -53,7 +59,6 @@ async function renderPictures() {
   scene.add(sun);
 
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
-  const pictures = [];
   try {
     for (const food of FOODS) {
       const model = buildFood({ ...food, seed: food.name });
@@ -65,12 +70,13 @@ async function renderPictures() {
       camera.position.copy(sphere.center).add(new THREE.Vector3(Math.sin(0.6) * Math.cos(0.62), Math.sin(0.62), Math.cos(0.6) * Math.cos(0.62)).multiplyScalar(distance));
       camera.lookAt(sphere.center);
       renderer.render(scene, camera);
-      pictures.push({ name: food.name, url: renderer.domElement.toDataURL('image/png') });
+      onPicture({ name: food.name, url: renderer.domElement.toDataURL('image/png') });
       scene.remove(model);
       model.traverse((o) => {
         o.geometry?.dispose();
         for (const m of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) m.dispose();
       });
+      await nextFrame();
     }
   } finally {
     scene.environment?.dispose();
@@ -78,33 +84,23 @@ async function renderPictures() {
     renderer.dispose();
     renderer.forceContextLoss();
   }
-  return pictures;
 }
 
-export async function initFoodGallery() {
+/**
+ * Builds the strip now (so it has its place in the page) and returns `loadPictures()`, which draws the
+ * 3D pictures into it. The caller picks the moment, so the pictures do not compete with other start-up work.
+ */
+export function initFoodGallery() {
   const section = document.querySelector('#foods');
-  if (!section) return;
-  // Let the hero's live plate start first: the pictures are made a moment later, when the browser is idle.
-  await new Promise((resolve) => setTimeout(resolve, 2500));
-  await new Promise((resolve) => (window.requestIdleCallback ? requestIdleCallback(resolve, { timeout: 2000 }) : setTimeout(resolve, 0)));
+  if (!section) return { async loadPictures() {} };
 
-  let pictures;
-  try {
-    pictures = await renderPictures();
-  } catch (err) {
-    console.warn('Food pictures unavailable', err);
-    return;
-  }
-  if (!pictures.length) return;
+  const card = (name, i) => h('div', { class: 'food-card', style: { '--i': String(i) } },
+    h('span', { class: 'food-pic' }, h('img', { alt: '', width: 92, height: 92, 'data-food': name, decoding: 'async' })),
+    h('span', { class: 'food-name', text: name }));
 
-  const card = (picture, i) => h('div', { class: 'food-card', style: { '--i': String(i) } },
-    h('img', { src: picture.url, alt: '', width: 92, height: 92, loading: 'lazy', decoding: 'async' }),
-    h('span', { text: picture.name }));
-
-  const rows = [
-    pictures,
-    [...pictures.slice(Math.floor(pictures.length / 2)), ...pictures.slice(0, Math.floor(pictures.length / 2))].reverse(),
-  ];
+  const names = FOODS.map((food) => food.name);
+  const half = Math.floor(names.length / 2);
+  const rows = [names, [...names.slice(half), ...names.slice(0, half)].reverse()];
   for (const [index, id] of ['#marquee-a', '#marquee-b'].entries()) {
     const track = document.querySelector(id);
     track.replaceChildren(...rows[index].map(card));
@@ -112,5 +108,22 @@ export async function initFoodGallery() {
     copy.removeAttribute('id');
     track.after(copy);
   }
-  section.hidden = false;
+
+  const pictures = [...section.querySelectorAll('img[data-food]')];
+  return {
+    async loadPictures() {
+      try {
+        await renderPictures(({ name, url }) => {
+          for (const img of pictures) {
+            if (img.dataset.food !== name) continue;
+            img.src = url;
+            img.classList.add('ready');
+          }
+        });
+      } catch (err) {
+        console.warn('Food pictures unavailable', err);
+        section.hidden = true; // no 3D on this device: the strip is left out
+      }
+    },
+  };
 }
