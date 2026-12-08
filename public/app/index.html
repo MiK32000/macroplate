@@ -232,6 +232,25 @@
     </div>
   </dialog>
 
+  <!-- ============================ Update a food from a photo of its nutrition label ============================ -->
+  <dialog id="label-warn" aria-labelledby="label-warn-title">
+    <div class="sheet-inner">
+      <div class="sheet-head">
+        <h2 id="label-warn-title">Before you scan a label</h2>
+      </div>
+      <div id="label-warn-body"></div>
+    </div>
+  </dialog>
+  <dialog id="label" aria-labelledby="label-title">
+    <div class="sheet-inner">
+      <div class="sheet-head">
+        <h2 id="label-title">Update from a label</h2>
+        <button id="label-close" class="icon-btn" type="button" aria-label="Close">×</button>
+      </div>
+      <div id="label-body"></div>
+    </div>
+  </dialog>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>
 </html>

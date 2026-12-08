@@ -50,6 +50,9 @@ export const api = {
   eatMealItem: (id, body) => local.eatMealItem(id, body),
   settings: () => local.settings(),
   saveSettings: (body) => local.saveSettings(body),
+  labels: () => local.labels(),
+  saveLabel: (id, body) => local.saveLabel(id, body),
+  removeLabel: (id) => local.removeLabel(id),
   calendar: (start, end, tz) => local.calendar(start, end, tz),
   day: (start, end) => local.day(start, end),
 

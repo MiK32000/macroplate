@@ -11,6 +11,12 @@ import { lookupRouter } from './routes/lookup.js';
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC_DIR = path.join(ROOT, 'public');
 const THREE_DIR = path.join(ROOT, 'node_modules', 'three');
+// The on-device text reader that reads nutrition labels from photos (tesseract.js): its script, its WebAssembly core and the English data.
+const TESS = {
+  dist: path.join(ROOT, 'node_modules', 'tesseract.js', 'dist'),
+  core: path.join(ROOT, 'node_modules', 'tesseract.js-core'),
+  lang: path.join(ROOT, 'node_modules', '@tesseract.js-data', 'eng', '4.0.0_best_int'),
+};
 
 /**
  * The pages that draw the 3D plate (the home page and the app) each need one inline
@@ -29,10 +35,10 @@ export function importMapHashes(dir = PUBLIC_DIR) {
   return [...hashes];
 }
 
-function buildCsp() {
+function buildCsp({ wasm = false } = {}) {
   return [
     "default-src 'self'",
-    `script-src 'self' ${importMapHashes().join(' ')}`.trim(),
+    `script-src 'self' ${wasm ? "'wasm-unsafe-eval' " : ''}${importMapHashes().join(' ')}`.trim(),
     "style-src 'self'",
     "img-src 'self' data:",
     "connect-src 'self'",
@@ -54,6 +60,8 @@ export function createApp({
   if (process.env.TRUST_PROXY) app.set('trust proxy', process.env.TRUST_PROXY === 'true' ? 1 : process.env.TRUST_PROXY);
 
   const csp = buildCsp();
+  // Only the text reader's own files may compile WebAssembly (its worker); no page can.
+  const readerCsp = buildCsp({ wasm: true });
   app.use((req, res, next) => {
     res.set({
       'Content-Security-Policy': csp,
@@ -94,6 +102,12 @@ export function createApp({
   // Only the two Three.js folders the page needs are exposed, not the whole package.
   app.use('/vendor/three/build', express.static(path.join(THREE_DIR, 'build'), { maxAge: '1d', index: false }));
   app.use('/vendor/three/examples/jsm', express.static(path.join(THREE_DIR, 'examples', 'jsm'), { maxAge: '1d', index: false }));
+  // The label reader. It runs in a worker on the person's own device, so a photo is never uploaded.
+  const reader = (dir) => express.static(dir, { maxAge: '1d', index: false, dotfiles: 'deny' });
+  app.use('/vendor/tesseract', (req, res, next) => { res.set('Content-Security-Policy', readerCsp); next(); });
+  app.use('/vendor/tesseract/dist', reader(TESS.dist));
+  app.use('/vendor/tesseract/core', reader(TESS.core));
+  app.use('/vendor/tesseract/lang', reader(TESS.lang));
   app.use(express.static(PUBLIC_DIR));
 
   // ---- Errors ----------------------------------------------------------

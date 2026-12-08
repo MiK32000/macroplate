@@ -90,6 +90,33 @@ describe('pages', () => {
     assert.match(css, /html\.is-app,\s*html\.is-app body\s*\{\s*overscroll-behavior:\s*none/);
   });
 
+  test('a food can be updated from a photo of its label: the pop-ups are in the app, the reader is served, and only it may run WebAssembly', async () => {
+    const html = await (await fetch(`${base}/app/`)).text();
+    for (const id of ['label-warn', 'label-warn-body', 'label', 'label-body', 'label-close']) assert.match(html, new RegExp(`id="${id}"`), id);
+    assert.ok(!(await (await fetch(`${base}/`)).text()).includes('id="label"'), 'only the app has the label pop-ups');
+    const settings = read(path.join(PUBLIC, 'js', 'settings-view.js'));
+    assert.match(settings, /Update a food from its label/);
+
+    // The text reader, its WebAssembly core and its English data come from this site (nothing from another one).
+    for (const file of ['dist/tesseract.esm.min.js', 'dist/worker.min.js', 'lang/eng.traineddata.gz']) {
+      const res = await fetch(`${base}/vendor/tesseract/${file}`);
+      assert.equal(res.status, 200, file);
+      await res.arrayBuffer();
+    }
+    const core = await fetch(`${base}/vendor/tesseract/core/tesseract-core-lstm.wasm.js`);
+    assert.equal(core.status, 200);
+    await core.arrayBuffer();
+
+    // Only the reader's own files may compile WebAssembly; pages (and everything else) keep the strict policy.
+    const reader = (await fetch(`${base}/vendor/tesseract/dist/worker.min.js`)).headers.get('content-security-policy');
+    assert.match(reader, /script-src 'self' 'wasm-unsafe-eval'/);
+    assert.ok(!/unsafe-eval(?!')|'unsafe-eval'|unsafe-inline/.test(reader));
+    for (const url of ['/', '/app/', '/js/app.js', '/vendor/three/']) {
+      const csp = (await fetch(`${base}${url}`)).headers.get('content-security-policy');
+      assert.ok(csp && !csp.includes('wasm-unsafe-eval'), `${url} must not be allowed to run WebAssembly`);
+    }
+  });
+
   test('the installed app starts on /app/', () => {
     const manifest = JSON.parse(read(path.join(PUBLIC, 'manifest.webmanifest')));
     assert.equal(manifest.start_url, '/app/');

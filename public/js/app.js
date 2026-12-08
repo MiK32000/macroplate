@@ -12,9 +12,11 @@ import { applySnapshot, sanitizeSnapshot } from './data/backup.js';
 import { local } from './data/local.js';
 import { openStore } from './data/store.js';
 import { applyRememberedLook } from './appearance.js';
+import { useLabels } from './foods.js';
 import { applySettings, renderSettings } from './settings-view.js';
 import { initSheet } from './sheet.js';
 import { initEat } from './eat-view.js';
+import { initLabel } from './label-view.js';
 import { initTransfer } from './transfer-view.js';
 import { lockTouch } from './touch-lock.js';
 import { initVoice } from './voice-view.js';
@@ -42,6 +44,12 @@ async function loadLocalProfile() {
     state.settings = { ...DEFAULT_SETTINGS, ...(await api.settings()).settings };
   } catch {
     state.settings = { ...DEFAULT_SETTINGS, servings: {} };
+  }
+  // Numbers copied from nutrition labels replace the built-in ones for those foods.
+  try {
+    useLabels((await api.labels()).labels);
+  } catch {
+    useLabels({});
   }
 }
 
@@ -103,6 +111,7 @@ async function leaveApp() {
   state.data = null;
   state.preview = null;
   state.user = null;
+  useLabels({});
   await local.store?.close();
   local.use(null);
   $('#plate-canvas').replaceChildren();
@@ -357,6 +366,7 @@ nav.init({
 
 initPlateViews();
 initEat();
+initLabel();
 initSheet();
 initVoice();
 initTransfer();

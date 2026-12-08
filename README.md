@@ -129,12 +129,37 @@ iron, magnesium, potassium, zinc, sodium).
 - **Plate totals:** the "Vitamins & minerals" tab adds up everything on the plate (or in the planned meal) against the Daily Value; sodium is a limit and turns red above 100%.
 - **Where the numbers come from:** the built-in foods carry typical values from USDA FoodData Central (`public/js/preset-micros.js`, with the USDA entry named on every row); restaurant and "everyday food" search results bring whatever the USDA entry lists; for **Custom food** you can type the values from a nutrition label (optional).
 - **Unknown is not zero.** If a food does not list a nutrient, it is left out rather than counted as 0. Totals show a `*` when some foods on the plate did not list that nutrient, so the real amount may be higher. Nutrients no food lists are not shown at all.
-- Daily Values are the adult FDA values (`public/js/nutrients.js`); they are a general reference, not personal medical advice. Packaged (Branded) USDA entries often list only the nutrients printed on the label, and a few built-in foods (corn flakes, hummus, flour tortilla) have no vitamin data yet.
+- Daily Values are the adult FDA values (`public/js/nutrients.js`); they are a general reference, not personal medical advice. Packaged (Branded) USDA entries often list only the nutrients printed on the label, and a few built-in foods (corn flakes, hummus, flour tortilla) have no vitamin data yet; a photo of the food's nutrition label (next section) fills in whatever its label lists.
 - Vitamins are stored on your device with the rest of each meal, and older backups and foods without them keep working.
 
 Set a free key from <https://fdc.nal.usda.gov/api-key-signup> as `FDC_API_KEY` (in Render's Environment tab, or your shell for local use).
 Without one the shared `DEMO_KEY` is used, which is limited to a handful of requests per hour for everyone and is usually exhausted.
 
+## Updating a food from its nutrition label
+
+**Settings > Nutrition labels > Update a food from its label** replaces a food's numbers with the ones printed on its package. It works for any
+everyday food (also the ones that already show vitamins) and for restaurant and packaged foods found with the search.
+
+1. **Pick the food.** Search the everyday foods, or press "Search restaurants & packaged foods" to look one up.
+2. **Give a picture of the label.** On a phone, "Take a photo" opens the camera (the file input's `capture` hint); "Choose from files" picks a saved photo.
+   A computer has no camera route: it opens the file picker.
+3. **Check and fix.** The label's serving size, calories, protein, carbs, fat and any vitamins and minerals it lists are typed into a form next to the picture.
+   Numbers the reader was unsure of are outlined, and numbers that cannot be right (a macro heavier than the serving, calories that do not match the macros,
+   an absurd vitamin amount) are listed in plain words. Nothing is saved until you press **Save these numbers** (once more if warnings are showing).
+   "Type the numbers instead" skips the reader.
+4. **A warning on first use.** The first time, a pop-up says reading a label from a photo can make mistakes and asks you to confirm
+   ("I understand, continue") before the camera or file picker is offered. The confirmation is remembered on the device, per account.
+
+What changes: the food's calories, protein, carbs and fat per 100 g (the label's per-serving numbers are scaled by the serving size) and any vitamins and minerals the label lists.
+Vitamins the label does not list keep what the app already knew. Foods updated this way are marked "Numbers from a nutrition label you scanned" in the food picker, appear
+under **Settings > Nutrition labels** with a **Restore** button (back to the app's own numbers), and travel with your backups and device transfers.
+Meals you already logged keep the numbers they had; new meals use the label's numbers. Custom one-off foods are not covered (you type their numbers when you add them).
+
+How it reads: the picture is turned to grayscale and read **on the device** with [tesseract.js](https://github.com/naptha/tesseract.js) (Apache-2.0; its English data comes from
+`@tesseract.js-data/eng`). The photo is never uploaded. The reader is loaded only when you scan a label; the first scan downloads its core (about 4 MB) and English data
+(about 3 MB) from this site, and the browser keeps them. `server/app.js` serves them from `node_modules` at `/vendor/tesseract/...`, and only those files get a Content-Security-Policy
+that adds `'wasm-unsafe-eval'` (WebAssembly needs it); every page keeps the strict policy. The reading rules are plain code in `public/js/label-parse.js` (tested on noisy
+sample text); a hard photo is read up to three times at different sizes and the readings are combined. It is good, not perfect, which is why you always confirm.
 ## Where your data lives, and moving it between devices
 
 **Your meals, plans, settings and display name are stored only on the device you are using**, in the
@@ -166,7 +191,7 @@ Things to know:
 
 ## Run it
 
-Needs Node 22.13+ (built-in SQLite). Dependencies: Express, bcryptjs, pg, Three.js.
+Needs Node 22.13+ (built-in SQLite). Dependencies: Express, bcryptjs, pg, Three.js, tesseract.js (reads nutrition labels on the device).
 
 ```powershell
 npm install
@@ -249,6 +274,9 @@ Any host that runs Node 22.13+ works: run `npm ci` then `npm start`, set `HOST=0
 | Shared model tools: random numbers, materials, shapes, heaps, amount helpers | `public/js/food-kit.js` |
 | Food catalogue (nutrition per 100 g, which 3D model each food uses) | `public/js/foods.js` |
 | Vitamins and minerals: nutrient list, Daily Values, totals; the built-in foods' values | `public/js/nutrients.js`, `public/js/preset-micros.js` |
+| Nutrition label scan: reading rules (pure, tested), photo preparation and the on-device reader, the pick / photo / check-and-fix dialog and first-use warning | `public/js/label-parse.js`, `public/js/label-scan.js`, `public/js/label-view.js` |
+| Numbers copied from labels: checks, storage per account, backups, applying them to the everyday foods | `public/js/data/labels.js`, `public/js/data/local.js`, `public/js/foods.js` (`useLabels`), `test/data-labels.test.js` |
+| The text reader's files (served from `node_modules` with a WebAssembly-only policy exception) | `/vendor/tesseract` in `server/app.js` |
 
 ## Privacy and security
 
@@ -261,6 +289,7 @@ Any host that runs Node 22.13+ works: run `npm ci` then `npm start`, set `HOST=0
   by running behind HTTPS with `COOKIE_SECURE=1`). The database stores only a SHA-256 of it.
 - **Personal data stays on the device:** the server has no tables or routes for meals, plans or settings
   (`npm test` checks that those routes do not exist). It sees an account id (a random UUID), not what you eat.
+- **Label photos:** read on the device by a text reader served from this site; the picture is never sent anywhere. Only `/vendor/tesseract` files may compile WebAssembly (`'wasm-unsafe-eval'`); no page or other script gets that.
 - **Backup files:** AES-256-GCM with a PBKDF2-SHA256 key (600,000 rounds, random salt and IV, header authenticated).
   Imported files are validated entry by entry and size-limited before anything is saved.
 - **Abuse limits:** login attempts are limited per account and per IP; sign-ups per IP.

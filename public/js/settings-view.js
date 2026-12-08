@@ -4,7 +4,10 @@ import {
 import { api } from './api.js';
 import { clear, h } from './dom.js';
 import { kcal, toast } from './format.js';
-import { CATEGORY_META, PRESETS, macrosFor, servingFor } from './foods.js';
+import {
+  CATEGORY_META, PRESETS, macrosFor, servingFor, useLabels,
+} from './foods.js';
+import { startLabelUpdate } from './label-view.js';
 import { LOOKS, isLook, lookChoices } from './look-presets.js';
 import { local } from './data/local.js';
 import {
@@ -276,11 +279,56 @@ function dataCard() {
     erase);
 }
 
+let repaintLabels = null; // refreshes the "Nutrition labels" card if it is on screen
+let repaintServings = null; // and the serving rows, whose calories come from the food's numbers
+on('labels-changed', () => { repaintLabels?.(); repaintServings?.(); });
+
+/**
+ * "Nutrition labels": update a food's numbers from a photo of its label (label-view.js does the work),
+ * and the list of foods that were updated that way, each with a button to put the app's own numbers back.
+ */
+function labelsCard() {
+  const list = h('div', { class: 'label-list' });
+  const empty = h('p', { class: 'field-hint', text: 'No foods updated from a label yet.' });
+
+  async function paint() {
+    let labels = {};
+    try { labels = (await api.labels()).labels; } catch { /* shown as empty */ }
+    const entries = Object.entries(labels).sort((a, b) => b[1].updatedAt - a[1].updatedAt);
+    empty.hidden = entries.length > 0;
+    clear(list);
+    for (const [id, entry] of entries) {
+      const restore = h('button', { type: 'button', class: 'btn-link', text: 'Restore', 'aria-label': `Restore the app’s own numbers for ${entry.name}` });
+      restore.addEventListener('click', async () => {
+        if (!window.confirm(`Put the app’s own numbers back for ${entry.name}? The numbers from the label are removed. Meals you already logged keep the numbers they had.`)) return;
+        try {
+          useLabels((await api.removeLabel(id)).labels);
+          emit('labels-changed');
+          toast(`${entry.name} is back to the app’s own numbers.`);
+        } catch (err) { toast(err.message, true); }
+      });
+      list.append(h('div', { class: 'label-row' },
+        h('span', { class: 'label-name', text: entry.name }),
+        h('span', { class: 'label-kcal', text: `${kcal(entry.per100.calories)} per 100 g` }),
+        restore));
+    }
+  }
+  paint();
+  repaintLabels = paint;
+
+  return section('Nutrition labels',
+    'Take a picture of a food’s nutrition label and its numbers replace the ones MacroPlate has. Useful for foods without vitamins listed, like hummus, or whenever your package says something different.',
+    h('div', { class: 'row-buttons' },
+      h('button', { type: 'button', class: 'btn btn-secondary', text: 'Update a food from its label…', onclick: () => startLabelUpdate() })),
+    empty, list,
+    h('p', { class: 'field-hint', text: 'The picture is read on this device and is never uploaded. You check and fix every number before it is saved. Meals you already logged keep the numbers they had.' }));
+}
 export function renderSettings() {
   const s = state.settings;
   const body = clear($('#settings-body'));
   const preview = lookPreview();
   const servings = servingRows();
+  repaintServings = servings.repaintAll;
 
   const limit = h('input', {
     class: 'input', type: 'number', inputmode: 'numeric', min: '500', max: '10000', step: '50', value: s.calorieLimit,
@@ -349,6 +397,8 @@ export function renderSettings() {
       h('div', { class: 'setting' }, h('span', { class: 'field-label', text: 'Calendar week starts on' }),
         segmented('Week start', [{ id: 0, label: 'Sunday' }, { id: 1, label: 'Monday' }], s.weekStart, (weekStart) => change({ weekStart }))),
       browserBarRow()),
+
+    labelsCard(),
 
     dataCard(),
 

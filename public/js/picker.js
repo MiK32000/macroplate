@@ -2,7 +2,9 @@ import { createAmount } from './amount.js';
 import { api } from './api.js';
 import { CHAINS, chainByName } from './chains.js';
 import { clear, h } from './dom.js';
-import { CATEGORIES, CATEGORY_META, PRESETS, macrosFor } from './foods.js';
+import {
+  CATEGORIES, CATEGORY_META, PRESETS, macrosFor, withLabelNumbers,
+} from './foods.js';
 import { NUTRIENTS, NUTRIENT_KEYS } from './nutrients.js';
 import {
   GRAM_OPTION, defaultAmount, genericPortions, lookupPortions, presetPortions,
@@ -21,9 +23,10 @@ const POPULAR_CHAINS = CHIP_IDS.map((id) => CHAINS.find((c) => c.id === id)).fil
 const SOURCE_NOTE = 'Menu data: USDA FoodData Central. Restaurant entries are older (around 2018) and not every chain is included, so check the restaurant\'s own nutrition page for exact numbers.';
 
 /** One line saying whether a food comes with vitamins and minerals. */
-const microNote = (m) => {
+const microNote = (m, labeled = false) => {
   const n = Object.keys(m.micros ?? {}).length;
-  return n ? `Vitamins & minerals: ${n} of ${NUTRIENTS.length} listed` : 'No vitamin or mineral data listed for this food';
+  const base = n ? `Vitamins & minerals: ${n} of ${NUTRIENTS.length} listed` : 'No vitamin or mineral data listed for this food';
+  return labeled ? `${base}. Numbers from a nutrition label you scanned.` : base;
 };
 
 const kcalLabel = (item) => (item.serving
@@ -86,7 +89,7 @@ export function createPicker() {
         : 'No matches. Try other words.');
       return;
     }
-    for (const item of list) {
+    for (const item of list.map(withLabelNumbers)) {
       results.append(h('button', {
         type: 'button', class: 'result', 'aria-pressed': String(selected?.item?.id === item.id), 'data-id': item.id,
         onclick: () => choose({ kind: 'lookup', item }),
@@ -138,7 +141,7 @@ export function createPicker() {
     function update() {
       const m = macrosFor(p.per100, amount.grams());
       summary.textContent = `${m.calories} kcal · P ${m.protein} g · C ${m.carbs} g · F ${m.fat} g (${Math.round(amount.grams())} g)`;
-      note.textContent = microNote(m);
+      note.textContent = microNote(m, p.labeled);
     }
     update();
     // (detail.append is the browser's own, which would print a null as the word "null")
@@ -211,7 +214,7 @@ export function createPicker() {
       const g = amount.grams();
       const m = macrosFor(item.per100, g);
       summary.textContent = `${m.calories} kcal · P ${m.protein} g · C ${m.carbs} g · F ${m.fat} g (${Math.round(g)} g)`;
-      note.textContent = microNote(m);
+      note.textContent = microNote(m, item.labeled);
     }
 
     detail.append(

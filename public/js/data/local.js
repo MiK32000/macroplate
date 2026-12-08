@@ -1,6 +1,7 @@
 import {
   buildCalendar, buildPlate, checkWindow, foodDto, makeFood, makeMeal, makeMealSpan, mealDto, sortFoods, sortMeals, sumMacros, takeMealItem,
 } from './records.js';
+import { cleanLabels, parseLabel, withLabel, withoutLabel } from './labels.js';
 import { DataError, isObject, loadSettings, parseSettings } from './settings.js';
 
 // The app's data API. It answers exactly the questions the server used to answer (today's plate,
@@ -90,6 +91,30 @@ export const local = {
     const settings = parseSettings(body);
     await open().setMeta('settings', settings);
     return { settings };
+  },
+
+  /** Numbers copied from nutrition labels, by food id: { labels: { hummus: { name, per100, updatedAt } } }. */
+  async labels() {
+    return { labels: cleanLabels(await open().getMeta('labels')) };
+  },
+
+  /** Saves a food's label values (body: { name, per100 }), replacing any it had. Returns every saved label. */
+  async saveLabel(id, body) {
+    const s = open();
+    const { id: key, entry } = parseLabel(String(id), body);
+    const labels = withLabel(cleanLabels(await s.getMeta('labels')), key, entry);
+    await s.setMeta('labels', labels);
+    return { labels };
+  },
+
+  /** Puts a food back to the app's own numbers. */
+  async removeLabel(id) {
+    const s = open();
+    const labels = cleanLabels(await s.getMeta('labels'));
+    if (!Object.hasOwn(labels, String(id))) throw new DataError('Not found.', 404);
+    const rest = withoutLabel(labels, String(id));
+    await s.setMeta('labels', rest);
+    return { labels: rest };
   },
 
   async profile() {

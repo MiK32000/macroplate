@@ -90,6 +90,36 @@ export const PRESETS = BASE_PRESETS.map((p) => {
   return { ...p, variant: p.id, ...(micros ? { per100: { ...p.per100, micros } } : {}) };
 });
 
+// Numbers a person copied from a food's nutrition label (data/labels.js) replace the built-in ones, on this device.
+// `useLabels` puts them on the everyday foods in place (and restores the built-in numbers of the rest), so every
+// screen that reads `preset.per100` sees them; a USDA search result gets them through `withLabelNumbers`.
+const BUILT_IN = new Map(PRESETS.map((p) => [p.id, p.per100]));
+let labels = {};
+
+/** The food's own vitamins and minerals stay unless the label listed that nutrient too. */
+function overlay(base, label) {
+  const micros = { ...(base.micros ?? {}), ...(label.per100.micros ?? {}) };
+  const { calories, protein, carbs, fat } = label.per100;
+  return { calories, protein, carbs, fat, ...(Object.keys(micros).length ? { micros } : {}) };
+}
+
+export function useLabels(next) {
+  labels = next && typeof next === 'object' ? next : {};
+  for (const p of PRESETS) {
+    const own = Object.hasOwn(labels, p.id) ? labels[p.id] : null;
+    p.per100 = own ? overlay(BUILT_IN.get(p.id), own) : BUILT_IN.get(p.id);
+    p.labeled = Boolean(own);
+  }
+}
+
+/** What the built-in numbers for an everyday food are, ignoring any label (to show what a label would change). */
+export const builtInNumbers = (preset) => BUILT_IN.get(preset.id);
+
+/** A search result (menu or packaged food) with the person's label numbers on it, if they scanned one. */
+export function withLabelNumbers(item) {
+  const own = item?.id && Object.hasOwn(labels, item.id) ? labels[item.id] : null;
+  return own ? { ...item, per100: overlay(item.per100, own), labeled: true } : item;
+}
 // Other ways people say each food, for matching speech ("two eggs", "some toast", "a coke").
 export const ALIASES = {
   chicken: ['chicken', 'chicken breast', 'grilled chicken', 'roast chicken'],

@@ -1,3 +1,4 @@
+import { cleanLabels } from './labels.js';
 import { normalizeFoodRecord, normalizeMealRecord, text } from './records.js';
 import { isObject, parseSettings } from './settings.js';
 
@@ -60,10 +61,10 @@ export const backupFileName = (date = new Date()) => {
 
 /** Everything this device holds for the account, as plain data. */
 export async function snapshotFrom(store) {
-  const [foods, meals, settings, profile] = await Promise.all([
-    store.allFoods(), store.allMeals(), store.getMeta('settings'), store.getMeta('profile'),
+  const [foods, meals, settings, profile, labels] = await Promise.all([
+    store.allFoods(), store.allMeals(), store.getMeta('settings'), store.getMeta('profile'), store.getMeta('labels'),
   ]);
-  return { exportedAt: Date.now(), foods, meals, settings: settings ?? null, profile: profile ?? null };
+  return { exportedAt: Date.now(), foods, meals, settings: settings ?? null, profile: profile ?? null, labels: cleanLabels(labels) };
 }
 
 /** Encrypts a snapshot with the passphrase and returns the text of the backup file. */
@@ -168,7 +169,9 @@ export function sanitizeSnapshot(raw) {
   if (isObject(raw.profile) && typeof raw.profile.displayName === 'string') {
     try { profile = { displayName: text(raw.profile.displayName, 'Name', { max: 40 }) }; } catch { /* ignore */ }
   }
-  return { exportedAt: Number.isFinite(raw.exportedAt) ? raw.exportedAt : null, foods, meals, settings, profile, skipped };
+  // Numbers copied from nutrition labels (older backups have none).
+  const labels = cleanLabels(raw.labels);
+  return { exportedAt: Number.isFinite(raw.exportedAt) ? raw.exportedAt : null, foods, meals, settings, profile, labels, skipped };
 }
 
 /**
@@ -181,6 +184,11 @@ export async function applySnapshot(store, clean, { replace = false } = {}) {
   if (clean.settings && (replace || (await store.getMeta('settings')) === undefined)) await store.setMeta('settings', clean.settings);
   if (clean.profile?.displayName && (replace || !(await store.getMeta('profile'))?.displayName)) {
     await store.setMeta('profile', { displayName: clean.profile.displayName });
+  }
+  // Label numbers: swapped for the backup's, or merged in without replacing any this device already has.
+  if (clean.labels && (replace || Object.keys(clean.labels).length)) {
+    const have = replace ? {} : cleanLabels(await store.getMeta('labels'));
+    await store.setMeta('labels', { ...clean.labels, ...have });
   }
   return counts;
 }
