@@ -1,14 +1,15 @@
 import { api } from './api.js';
 import { clear, h } from './dom.js';
 import {
-  kcal, timeLabel, toTimeInput, toast, whenLabel,
+  amountLabel, kcal, timeLabel, toTimeInput, toast, whenLabel,
 } from './format.js';
-import { emit } from './state.js';
+import { emit, state } from './state.js';
 import { field } from './ui.js';
 
-// "Confirm eaten": the small pop-up behind the button on the Totals screen. A planned meal for today is
-// shown see-through on the plate; here the person says when they ate it and how many calories they really
-// had (all of it, or just part), and it becomes real, solid food on today's plate.
+// "Confirm eaten": the small pop-up behind a food's Confirm button (Totals and Items screens). A planned meal for
+// today is shown see-through on the plate, one food at a time; here the person says when they ate that food and how
+// many calories they really had (all of it, or just part), and that food becomes real, solid food on today's plate.
+// The rest of the meal stays planned, and see-through, until each of its foods is confirmed.
 
 const $ = (selector) => document.querySelector(selector);
 const dialog = $('#eat');
@@ -22,14 +23,18 @@ function timeToday(value) {
   return at.getTime();
 }
 
-/** `meal`: a planned meal ({ id, name, scheduledAt, items, totals }) scheduled for today. */
-export function openEat(meal) {
-  const planned = meal.totals;
+/** `meal`: a planned meal ({ id, name, scheduledAt, items, totals }) scheduled for today. `index`: which of its foods was eaten. */
+export function openEat(meal, index) {
+  const food = meal.items[index];
+  if (!food) return;
+  const planned = food;
   const plannedKcal = Math.round(planned.calories);
 
   const when = h('input', { class: 'input', type: 'time', value: toTimeInput(new Date()), required: true });
+  // A food with no calories (black coffee, water) is confirmed as it is: there is nothing to change.
   const calories = h('input', {
     class: 'input', type: 'number', inputmode: 'numeric', min: '1', max: '100000', step: '1', value: String(plannedKcal),
+    disabled: plannedKcal < 1,
   });
   const note = h('p', { class: 'field-hint eat-note' });
   const error = h('p', { class: 'form-error', role: 'alert' });
@@ -57,15 +62,19 @@ export function openEat(meal) {
       error.textContent = '';
       const eatenAt = timeToday(when.value);
       if (eatenAt === null) { error.textContent = 'Pick when you ate it.'; return; }
-      const eaten = Number(calories.value);
-      if (!Number.isFinite(eaten) || eaten < 1) { error.textContent = 'Enter how many calories you ate.'; return; }
+      const eaten = plannedKcal < 1 ? 0 : Number(calories.value);
+      if (plannedKcal >= 1 && (!Number.isFinite(eaten) || eaten < 1)) { error.textContent = 'Enter how many calories you ate.'; return; }
       submit.disabled = true;
       try {
-        // Leaving the calories as planned keeps every amount exactly as planned.
-        await api.eatMeal(meal.id, { eatenAt, ...(Math.round(eaten) === plannedKcal ? {} : { calories: eaten }) });
+        // Leaving the calories as planned keeps the amount exactly as planned.
+        const { meal: rest } = await api.eatMealItem(meal.id, {
+          item: index, eatenAt, ...(Math.round(eaten) === plannedKcal || plannedKcal < 1 ? {} : { calories: eaten }),
+        });
         dialog.close();
-        toast(`${meal.name} eaten at ${timeLabel(eatenAt)} · ${kcal(eaten)}`);
-        emit('mutated'); // today's plate now shows it, solid
+        toast(`${food.name} eaten at ${timeLabel(eatenAt)} · ${kcal(eaten)}`);
+        // What is left of the meal stays on the plate, see-through, beside the solid food just eaten.
+        state.preview = rest;
+        emit('mutated');
       } catch (err) {
         error.textContent = err.message;
       } finally {
@@ -73,12 +82,13 @@ export function openEat(meal) {
       }
     },
   },
-  h('p', { class: 'hint', text: `${meal.name} · planned for ${whenLabel(meal.scheduledAt)}` }),
+  h('p', { class: 'hint', text: `${food.name} · ${amountLabel(food)}` }),
+  h('p', { class: 'field-hint', text: `From ${meal.name}, planned for ${whenLabel(meal.scheduledAt)}` }),
   h('div', { class: 'grid-2' },
     field('Time eaten', when),
     field('Calories eaten', h('span', { class: 'with-unit' }, calories, h('span', { class: 'unit', text: 'kcal' })))),
   note,
-  h('p', { class: 'field-hint', text: 'Once you confirm, the see-through meal turns solid on today’s plate.' }),
+  h('p', { class: 'field-hint', text: 'Once you confirm, this food turns solid on today’s plate. The rest of the meal stays see-through.' }),
   error,
   h('div', { class: 'row-buttons' }, submit,
     h('button', { type: 'button', class: 'btn btn-ghost', text: 'Cancel', onclick: () => dialog.close() })));

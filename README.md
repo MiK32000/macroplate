@@ -57,9 +57,8 @@ Everything is one page. Home is in the middle and the other screens sit around i
 ## Planned meals on the plate, and confirming them
 
 - **See a plan on the plate.** In the Calendar, pick a day and tap a meal under **Planned**: the app goes back to the home screen and shows that meal on the plate, **see-through**, with "Planned meal" above it. **Back to today's plate** under the title returns to what you ate. Item macros and Plate totals describe the planned meal while it is shown.
-- **Confirm you ate it.** If the planned meal is for today, Plate totals has a **Confirm eaten** button at the top, above the protein / carbs / fat. It asks for the **time eaten** (now, unless you change it; a time that has not happened yet is refused) and the **calories eaten**. Leave the calories alone for the whole meal, or type fewer (or more) and every food, with its macros and vitamins, is scaled in proportion (the box shows the share and the protein, carbs and fat that go with it).
-- **Then it turns solid.** Confirming adds the foods to today's plate at that time and removes the plan, in one step (both happen or neither does). The see-through meal becomes solid food, counted in today's calories and ring. Meals planned for other days can be looked at but not confirmed.
-
+- **Confirm each food as you eat it.** If the planned meal is for today, every food in it has its own **Confirm** button in the Plate totals list (and **Confirm eaten** on that food's Item macros screen), not one button for the whole plate. It asks for the **time eaten** (now, unless you change it; a time that has not happened yet is refused) and the **calories eaten** of that food. Leave the calories alone for all of it, or type fewer (or more) and that food, with its macros and vitamins, is scaled in proportion (the box shows the share and the protein, carbs and fat that go with it). A food with no calories (black coffee, water) is confirmed as it is.
+- **Then just that food turns solid.** Confirming adds that one food to today's plate at that time and takes it out of the plan, in one step (both happen or neither does). It turns solid and counts in today's calories and ring; the rest of the meal stays on the plate, see-through, until you confirm each of its foods. When the last one is confirmed the plan is gone. The Totals list marks the eaten foods **Eaten** and keeps a hollow dot and a **Confirm** button on the ones still planned. Meals planned for other days can be looked at but not confirmed.
 ## On a phone
 
 - **A double tap never zooms in** (`touch-action: manipulation`; pinching still works, which the calendar uses to zoom between week, month and year).
@@ -73,6 +72,7 @@ Amounts are counted the way people measure them, not in grams: **How many** next
 - Everyday foods use their natural unit: chicken, steak, salmon and tuna in **oz**; rice, oats, pasta and berries in **cups**; pizza, bread and bacon in **slices**; eggs, bananas and oranges by the piece; cola by the **can**; peanut butter in **tbsp**; coffee, milk and juice in **cups** (or **fl oz**). Grams are always the last choice in the list.
 - Things you count move in **whole numbers** (1 slice, 2 slices, never 1.1), cups in quarters (¼ cup), spoons and ounces in halves. Restaurant items start at their own serving ("1 sandwich", "1 slice") and count the same way, with ounces (or fluid ounces and cups for drinks) and grams as other choices.
 - Changing the portion keeps the amount: 1 cup of coffee becomes 8 fl oz. A serving that does not round neatly stays in grams.
+- **The plate shows the amount, not just the food.** Each of the 44 everyday foods has its own 3D model, and it is drawn in the same measure you pick: 1 tbsp of butter is one tablespoon-sized slab cut off a stick (1/8 of it), 8 tbsp is the whole stick, more is more sticks; 2 eggs are two eggs, 3 slices of bacon are three strips, 1 cup of rice fills a bowl to the right level, a glass of milk is filled to the right line, 8 oz of chicken is a bigger breast than 3 oz, and half a banana, apple or carrot is drawn as half. A food the app has no model for (a custom food, a restaurant item) is drawn with a model for its kind of food, as before.
 - Each food is still stored in grams (that is what the calories are worked out from); the entry also keeps a short `portion` label such as "2 slices", so screens can say "2 slices (214 g)". Older entries without one show just the grams.
 - **Settings > Default serving sizes** uses the same units (for example chicken in oz, rice in cups). The unit tables are in `public/js/portions.js` and `public/js/foods.js`.
 
@@ -118,7 +118,7 @@ products, not menu items. For exact numbers use the restaurant's own nutrition p
 burger, a sub or hot dog as a sandwich, a burrito or taco as a wrap, a pizza slice, a bowl of soup (broth colored by the name, so
 tomato soup is red and Zuppa Toscana is creamy), and a cup for drinks (a paper cup for coffee and tea, a clear cup with a straw for
 sodas, juices and shakes). Anything unrecognised gets a plain mound, and you can pick the look yourself under **Add > Custom food > Looks like**.
-The matching rules are in `public/js/food-category.js` and the models in `public/js/food-models.js`.
+The matching rules are in `public/js/food-category.js` and the kind-of-food models in `public/js/food-models.js`; the everyday foods' own models are described under Serving sizes.
 
 ## Vitamins and minerals
 
@@ -217,8 +217,8 @@ Any host that runs Node 22.13+ works: run `npm ci` then `npm start`, set `HOST=0
 | Hashing helpers, rate limiter | `server/security.js` |
 | Database layer (accounts and sessions only; SQLite or Postgres) | `server/db.js` |
 | One-time move of older server-side data onto the device | `server/routes/legacy.js` |
-| On-device data: IndexedDB store, food/meal rules, plate and calendar totals, settings; turning a planned meal into eaten food (`mealToFoods`, tested; `completeMeal` does it in one step) | `public/js/data/store.js`, `records.js`, `local.js`, `settings.js` |
-| "Confirm eaten" pop-up (time and calories) behind the Totals button | `public/js/eat-view.js` |
+| On-device data: IndexedDB store, food/meal rules, plate and calendar totals, settings; eating one food of a planned meal (`takeMealItem`, tested; `completeMeal` adds the food and trims the plan in one step) | `public/js/data/store.js`, `records.js`, `local.js`, `settings.js` |
+| "Confirm eaten" pop-up (time and calories) behind a food's Confirm button (Totals list, Item macros) | `public/js/eat-view.js` |
 | Phone behaviour: no double-tap zoom, no pull-down reload, optional full screen | `public/js/touch-lock.js`, `public/css/styles.css` |
 | Encrypted backup file (create, read, validate, merge) | `public/js/data/backup.js` |
 | Send / Receive dialog for moving data between devices | `public/js/transfer-view.js` |
@@ -243,7 +243,10 @@ Any host that runs Node 22.13+ works: run `npm ci` then `npm start`, set `HOST=0
 | Food/restaurant lookup (USDA client, cache, rate limit) | `server/lookup.js`, `server/routes/lookup.js` |
 | 3D scene: plate, camera moves, focus on one food | `public/js/plate.js` |
 | Where each food sits on the plate (food 1 at the back, the rest counter-clockwise, so "next" is to the right) | `public/js/plate-layout.js` (tested) |
-| Procedural 3D food models | `public/js/food-models.js` |
+| Procedural 3D food models by kind of food, and the code that sizes an everyday food's model to its amount | `public/js/food-models.js` |
+| The 44 everyday foods' own models (butter on its stick, eggs, bacon, bananas...) | `public/js/food-presets.js` (tested) |
+| Bowls, glasses and mugs for the foods served in one (rice, oats, salad, milk, coffee...) | `public/js/food-vessels.js` |
+| Shared model tools: random numbers, materials, shapes, heaps, amount helpers | `public/js/food-kit.js` |
 | Food catalogue (nutrition per 100 g, which 3D model each food uses) | `public/js/foods.js` |
 | Vitamins and minerals: nutrient list, Daily Values, totals; the built-in foods' values | `public/js/nutrients.js`, `public/js/preset-micros.js` |
 

@@ -282,8 +282,14 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .caption-block h1 { font-size: 1.55rem; line-height: 1.2; margin-top: 8px; overflow-wrap: anywhere; }
 .hero-sub { color: var(--muted); margin-top: 2px; }
 .caption-block .hero-clear { pointer-events: auto; margin-top: 2px; }
-/* The "Confirm eaten" button above the macros, for a planned meal that is today's. */
-.eat-btn { flex: none; width: 100%; }
+/* A planned food of today's meal has its own Confirm eaten button in the Totals list; eaten foods say so. */
+.mini-list.has-action li { grid-template-columns: 12px minmax(0, 1fr) 64px auto 82px; }
+.mini-list.has-action .eat-item { min-height: 34px; padding: 0 12px; font-size: 0.82rem; justify-self: end; }
+.mini-tag { justify-self: end; padding-right: 6px; color: var(--muted); font-size: 0.8rem; }
+@media (max-width: 480px) {
+  .mini-list.has-action .meter { display: none; }
+  .mini-list.has-action li { grid-template-columns: 12px minmax(0, 1fr) auto 82px; }
+}
 .eat-note { min-height: 1.2em; }
 
 .fab {

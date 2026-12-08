@@ -98,6 +98,7 @@ export function renderItems({ animate = null } = {}) {
     $('#items-sub').textContent = 'Add food, or plan a meal, to see its macros here.';
     clear(body);
     remove.hidden = true;
+    $('#items-eat').hidden = true;
     $('#items-add').hidden = false;
     return;
   }
@@ -106,7 +107,7 @@ export function renderItems({ animate = null } = {}) {
   index = Math.min(Math.max(index, 0), items.length - 1);
   const item = items[index];
   const view = plateView();
-  const planned = view.mode === 'planned';
+  const planned = item.ghost === true; // this food is only planned (see-through on the plate), not eaten yet
   const plateCalories = view.totals.calories;
   const split = energySplit(item);
   const share = plateCalories ? item.calories / plateCalories : 0;
@@ -122,7 +123,7 @@ export function renderItems({ animate = null } = {}) {
       ringWithLabel({ value: item.calories, limit: plateCalories, size: 96, stroke: 9, label: `${Math.round(share * 100)}% of the plate's calories` },
         num(item.calories), 'kcal'),
       h('div', { class: 'macro-rows' }, MACROS.map((m) => macroRow(m.label, item[m.key], split[m.key], m.cls)))),
-    h('p', { class: 'share', text: `${Math.round(share * 100)}% of this ${planned ? 'meal' : 'plate'}'s calories` }),
+    h('p', { class: 'share', text: `${Math.round(share * 100)}% of this ${view.mode === 'planned' && !view.eatenCount ? 'meal' : 'plate'}'s calories` }),
     h('details', { class: 'micro-box', open: microOpen, ontoggle: (e) => { microOpen = e.currentTarget.open; } },
       h('summary', { text: `Vitamins & minerals${Object.keys(item.micros ?? {}).length ? ` · ${Object.keys(item.micros).length} listed` : ''}` }),
       microRows([item])));
@@ -137,6 +138,11 @@ export function renderItems({ animate = null } = {}) {
     });
   }
 
+  // A planned food is confirmed as eaten on its own (only on the day it is planned for); an eaten one can be removed.
+  const eat = $('#items-eat');
+  eat.hidden = !(planned && isTodaysMeal(view.meal));
+  eat.onclick = () => openEat(view.meal, item.mealIndex);
+  eat.setAttribute('aria-label', `Confirm eaten: ${item.name}`);
   remove.hidden = planned;
   remove.onclick = async () => {
     try {
@@ -266,25 +272,21 @@ export function renderTotals() {
   if (!d) return;
   const view = plateView();
   const planned = view.mode === 'planned';
+  const mixed = planned && view.eatenCount > 0; // some foods already eaten today (solid), the rest of the meal still see-through
+  const confirmable = planned && isTodaysMeal(view.meal); // each planned food of today's meal has its own Confirm eaten
   const { totals, items: list } = view;
   const limit = state.settings.calorieLimit;
   const split = energySplit(totals);
   const left = limit - totals.calories;
 
-  $('#totals-title').textContent = planned ? `${view.meal.name}: planned totals` : 'Plate totals';
+  $('#totals-title').textContent = planned && !mixed ? `${view.meal.name}: planned totals` : 'Plate totals';
   $('#totals-sub').textContent = view.mode === 'empty'
     ? 'Nothing on the plate yet'
-    : planned
-      ? `${plural(list.length, 'item')} · ${whenLabel(view.meal.scheduledAt)}`
-      : `${plural(list.length, 'item')} eaten today`;
-
-  // A meal planned for today can be confirmed as eaten from here: the see-through plate turns solid.
-  if (planned && isTodaysMeal(view.meal)) {
-    body.append(h('button', {
-      type: 'button', class: 'btn btn-primary eat-btn', text: 'Confirm eaten', onclick: () => openEat(view.meal),
-      title: 'Set the time and calories, and the plate turns solid',
-    }));
-  }
+    : mixed
+      ? `${view.eatenCount} eaten · ${list.length - view.eatenCount} still planned (${view.meal.name})`
+      : planned
+        ? `${plural(list.length, 'item')} · ${whenLabel(view.meal.scheduledAt)}`
+        : `${plural(list.length, 'item')} eaten today`;
 
   const status = left >= 0
     ? h('p', { class: 'limit ok', text: `${num(left)} kcal left of ${num(limit)}` })
@@ -304,19 +306,35 @@ export function renderTotals() {
   if (list.length) {
     const total = totals.calories || 1;
     tabs.hidden = false;
-    const labels = { foods: planned ? 'In this meal' : 'On the plate', micros: 'Vitamins & minerals' };
+    const labels = { foods: planned && !mixed ? 'In this meal' : 'On the plate', micros: 'Vitamins & minerals' };
     for (const button of tabs.children) {
       button.textContent = labels[button.dataset.tab];
       button.setAttribute('aria-pressed', String(totalsTab === button.dataset.tab));
     }
+    // A see-through food has a hollow dot and, on the day it is planned for, its own Confirm eaten button; once
+    // some foods are eaten, those say so, so the two kinds line up.
+    const row = (item) => {
+      const toEat = item.ghost === true;
+      return h('li', { class: toEat ? 'planned' : '' },
+        h('span', { class: toEat ? 'dot ring' : 'dot', style: { '--dot': colorOf(item) } }),
+        h('span', { class: 'mini-name', text: item.name }),
+        meter(item.calories / total, 'a'),
+        h('span', { class: 'mini-kcal', text: kcal(item.calories) }),
+        toEat && confirmable
+          ? h('button', {
+            type: 'button', class: 'btn btn-primary eat-item', text: 'Confirm',
+            'aria-label': `Confirm eaten: ${item.name}`, title: 'Confirm eaten: set the time and calories',
+            onclick: () => openEat(view.meal, item.mealIndex),
+          })
+          : confirmable ? h('span', { class: 'mini-tag', text: 'Eaten' }) : null);
+    };
     body.append(
       totalsTab === 'micros'
         ? h('div', { class: 'micro-list' }, microRows(list))
-        : h('ul', { class: 'mini-list' }, list.map((item) => h('li', {},
-          h('span', { class: 'dot', style: { '--dot': colorOf(item) } }),
-          h('span', { class: 'mini-name', text: item.name }),
-          meter(item.calories / total, 'a'),
-          h('span', { class: 'mini-kcal', text: kcal(item.calories) })))));
+        : h('ul', { class: confirmable ? 'mini-list has-action' : 'mini-list' }, list.map(row)),
+      totalsTab === 'foods' && confirmable
+        ? h('p', { class: 'fineprint-left', text: 'Tap Confirm when you eat a food. It turns solid on the plate, and the rest of the meal stays see-through.' })
+        : null);
   }
 }
 

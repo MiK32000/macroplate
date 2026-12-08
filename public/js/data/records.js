@@ -146,23 +146,24 @@ function scaleFood(item, factor) {
 }
 
 /**
- * Turns a planned meal into logged foods, eaten at `eatenAt`. `calories` is how much was really eaten:
- * when it differs from the plan, every food (its grams, macros and vitamins) is scaled in proportion.
+ * One food of a planned meal, eaten: returns the logged food (`food`, eaten at `eatenAt`) and the foods still
+ * planned (`remaining`). `item` is the food's place in the meal. `calories` is how much of it was really eaten:
+ * when it differs from the plan, the food's grams, macros and vitamins are scaled in proportion.
  */
-export function mealToFoods(meal, { eatenAt, calories } = {}, now = Date.now()) {
+export function takeMealItem(meal, { item: index, eatenAt, calories } = {}, now = Date.now()) {
   if (!isObject(meal) || !Array.isArray(meal.items) || !meal.items.length) throw bad('That meal has no foods.');
+  if (!Number.isInteger(index) || index < 0 || index >= meal.items.length) throw bad('Pick which food you ate.');
   const time = timestamp(eatenAt, 'Time');
   if (time > now + 10 * 60_000) throw bad('That time is in the future. Pick when you actually ate it.');
   if (time < now - 366 * DAY_MS) throw bad('That time is too far in the past.');
+  const planned = meal.items[index];
   let factor = 1;
   if (calories !== undefined && calories !== null && calories !== '') {
     const eaten = number(calories, 'Calories eaten', { min: 1, max: 100_000 });
-    const planned = sumMacros(meal.items).calories;
-    if (planned > 0) factor = eaten / planned;
+    if (planned.calories > 0) factor = eaten / planned.calories;
   }
-  return meal.items.map((item) => ({
-    id: newId(), ...parseFood(factor === 1 ? item : scaleFood(item, factor)), eatenAt: time, createdAt: now,
-  }));
+  const food = { id: newId(), ...parseFood(factor === 1 ? planned : scaleFood(planned, factor)), eatenAt: time, createdAt: now };
+  return { food, remaining: meal.items.filter((_, i) => i !== index) };
 }
 
 /** Rebuilds a stored food from untrusted data (an imported backup). Throws if it is not valid. */

@@ -67,12 +67,17 @@ function idbStore(db, accountId, factory, Range) {
 
     putFood: (record) => run(db, [FOODS], 'readwrite', (t) => asPromise(t.objectStore(FOODS).put(record))),
     putMeals: (records) => run(db, [MEALS], 'readwrite', (t) => { for (const r of records) t.objectStore(MEALS).put(r); }),
-    /** Marks a planned meal as eaten: the foods are added and the plan removed in one step, or neither happens. */
-    completeMeal: (id, foods) => run(db, [FOODS, MEALS], 'readwrite', async (t) => {
+    /**
+     * Marks food from a planned meal as eaten: the foods are added and the plan is cut down to the foods still
+     * to eat (or removed when none are left) in one step, or neither happens.
+     */
+    completeMeal: (id, foods, remaining = []) => run(db, [FOODS, MEALS], 'readwrite', async (t) => {
       const meals = t.objectStore(MEALS);
-      if (!(await asPromise(meals.getKey(id)))) return false;
+      const meal = await asPromise(meals.get(id));
+      if (!meal) return false;
       for (const f of foods) t.objectStore(FOODS).put(f);
-      meals.delete(id);
+      if (remaining.length) meals.put({ ...meal, items: remaining });
+      else meals.delete(id);
       return true;
     }),
     deleteFood: (id) => run(db, [FOODS], 'readwrite', async (t) => {
@@ -152,10 +157,12 @@ function memoryStore(accountId) {
 
     putFood: async (record) => { foods.set(record.id, copy(record)); },
     putMeals: async (records) => { for (const r of records) meals.set(r.id, copy(r)); },
-    completeMeal: async (id, newFoods) => {
-      if (!meals.has(id)) return false;
+    completeMeal: async (id, newFoods, remaining = []) => {
+      const meal = meals.get(id);
+      if (!meal) return false;
       for (const f of newFoods) foods.set(f.id, copy(f));
-      meals.delete(id);
+      if (remaining.length) meals.set(id, { ...copy(meal), items: copy(remaining) });
+      else meals.delete(id);
       return true;
     },
     deleteFood: async (id) => foods.delete(id),

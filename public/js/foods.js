@@ -83,9 +83,11 @@ const BASE_PRESETS = [
   { id: 'grapes',   name: 'Grapes',         category: 'fruit',  color: '#6b3fa0', variant: 'berries', serving: 151, per100: { calories: 69, protein: 0.7, carbs: 18.1, fat: 0.2 } },
 ];
 
+// Every everyday food has its own 3D model (food-presets.js), named by its id and kept in the food's
+// `variant`, so a saved food keeps its model even though records do not store the preset id.
 export const PRESETS = BASE_PRESETS.map((p) => {
   const micros = microsFromList(PRESET_MICROS[p.id]);
-  return micros ? { ...p, per100: { ...p.per100, micros } } : p;
+  return { ...p, variant: p.id, ...(micros ? { per100: { ...p.per100, micros } } : {}) };
 });
 
 // Other ways people say each food, for matching speech ("two eggs", "some toast", "a coke").

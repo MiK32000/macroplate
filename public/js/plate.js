@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CATEGORY_META } from './foods.js';
 import { PLATE_STYLES } from './appearance.js';
-import { buildFood } from './food-models.js';
+import { buildFood, hasAmountModel } from './food-models.js';
 import { layoutSlots } from './plate-layout.js';
 
 // The 3D plate. One WebGL scene is shared by three screens:
@@ -281,10 +281,10 @@ export function createPlateScene(container, { embedded = false } = {}) {
     });
   }
 
-  /** `items`: foods to draw (the latest MAX_ITEMS). `ghost`: see-through, for a planned meal. */
+  /** `items`: foods to draw (the latest MAX_ITEMS). A food with `ghost: true` (planned, not eaten yet) is drawn see-through, and so is every food when `ghost` is set. */
   function setItems(items, { ghost = false } = {}) {
     const shown = items.slice(-MAX_ITEMS);
-    const sig = JSON.stringify([ghost, shown.map((i) => [i.id ?? null, i.name, i.grams, i.category, i.color, i.variant])]);
+    const sig = JSON.stringify([ghost, shown.map((i) => [i.id ?? null, i.name, i.grams, i.category, i.color, i.variant, i.ghost === true])]);
     if (sig === signature) return;
     signature = sig;
     clearFood();
@@ -293,7 +293,8 @@ export function createPlateScene(container, { embedded = false } = {}) {
     shown.forEach((item, i) => {
       const slot = slots[i];
       const meta = CATEGORY_META[item.category] ?? CATEGORY_META.other;
-      const portion = THREE.MathUtils.clamp(Math.cbrt(item.grams / meta.ref), 0.7, 1);
+      // A food with its own model already shows its amount (how many slices, how full the bowl), so it is not shrunk again.
+      const portion = hasAmountModel(item) ? 1 : THREE.MathUtils.clamp(Math.cbrt(item.grams / meta.ref), 0.7, 1);
       const targetScale = slot.r * meta.fill * portion;
 
       const model = buildFood({ ...item, seed: item.id ?? `planned-${i}` });
@@ -301,7 +302,7 @@ export function createPlateScene(container, { embedded = false } = {}) {
       holder.add(model);
       holder.position.set(slot.x, PLATE_TOP, slot.z);
       holder.scale.setScalar(reduceMotion ? targetScale : 0.0001);
-      if (ghost) makeGhost(holder);
+      if (ghost || item.ghost === true) makeGhost(holder);
       foodGroup.add(holder);
       entries.push({
         holder, model, slot, targetScale, radius: targetScale,

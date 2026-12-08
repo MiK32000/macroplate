@@ -1,4 +1,4 @@
-﻿import 'fake-indexeddb/auto'; // gives Node an IndexedDB, so the real store code runs in these tests
+import 'fake-indexeddb/auto'; // gives Node an IndexedDB, so the real store code runs in these tests
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { local } from '../public/js/data/local.js';
@@ -184,29 +184,44 @@ describe('the data API the screens use', () => {
     await assert.rejects(local.deleteMeal(planned.next.id), (e) => e.status === 404);
   });
 
-  test('"I ate this": a planned meal becomes eaten food (scaled to the calories eaten) and leaves the plan', async () => {
+  test('"I ate this": one food of a planned meal becomes eaten food (scaled to the calories eaten); the rest stays planned', async () => {
     await fresh();
     const now = Date.now();
     const [start, end] = dayOf(now);
-    const { meal: planned } = await local.addMeal({ name: 'Dinner', scheduledAt: now + 2 * 3600_000, items: [chicken] });
+    const rice = { name: 'Rice', category: 'rice', grams: 200, calories: 260, protein: 5, carbs: 56, fat: 0.5 };
+    const { meal: planned } = await local.addMeal({ name: 'Dinner', scheduledAt: now + 2 * 3600_000, items: [chicken, rice] });
 
-    // A bad time changes nothing: the meal is still planned.
-    await assert.rejects(local.eatMeal(planned.id, { eatenAt: now + DAY }), /in the future/);
+    // A bad time or a missing food changes nothing: the whole meal is still planned.
+    await assert.rejects(local.eatMealItem(planned.id, { item: 0, eatenAt: now + DAY }), /in the future/);
+    await assert.rejects(local.eatMealItem(planned.id, { item: 5, eatenAt: now }), /which food/);
     assert.equal((await local.plate(start, end)).mode, 'planned');
+    assert.equal((await local.plate(start, end)).next.items.length, 2);
 
-    const { foods } = await local.eatMeal(planned.id, { eatenAt: now - 60_000, calories: 124 }); // half of 248
-    assert.equal(foods.length, 1);
-    assert.equal(foods[0].calories, 124);
-    assert.equal(foods[0].grams, 75);
-    const plate = await local.plate(start, end);
+    // Eat the chicken, half of it: the plate now has that food, and the rice is still planned.
+    const first = await local.eatMealItem(planned.id, { item: 0, eatenAt: now - 60_000, calories: 124 }); // half of 248
+    assert.equal(first.food.calories, 124);
+    assert.equal(first.food.grams, 75);
+    assert.equal(first.meal.id, planned.id);
+    assert.deepEqual(first.meal.items.map((i) => i.name), ['Rice']);
+    assert.equal(first.meal.totals.calories, 260);
+    let plate = await local.plate(start, end);
     assert.equal(plate.mode, 'eaten');
     assert.equal(plate.totals.calories, 124);
+    assert.equal(plate.upcoming.length, 1);
+    assert.equal(plate.upcoming[0].items.length, 1);
+
+    // Eat the last food: the plan is gone.
+    const last = await local.eatMealItem(planned.id, { item: 0, eatenAt: now - 30_000 });
+    assert.equal(last.meal, null);
+    assert.equal(last.food.name, 'Rice');
+    plate = await local.plate(start, end);
+    assert.equal(plate.eaten.length, 2);
+    assert.equal(plate.totals.calories, 124 + 260);
     assert.equal(plate.upcoming.length, 0);
 
-    await assert.rejects(local.eatMeal(planned.id, { eatenAt: now }), (e) => e.status === 404);
-    await assert.rejects(local.eatMeal('nope', { eatenAt: now }), (e) => e.status === 404);
+    await assert.rejects(local.eatMealItem(planned.id, { item: 0, eatenAt: now }), (e) => e.status === 404);
+    await assert.rejects(local.eatMealItem('nope', { item: 0, eatenAt: now }), (e) => e.status === 404);
   });
-
   test('settings and name persist, and bad input is refused with a clear message', async () => {
     await fresh();
     assert.equal((await local.settings()).settings.calorieLimit, 2000);

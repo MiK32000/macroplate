@@ -1,5 +1,5 @@
 import {
-  buildCalendar, buildPlate, checkWindow, foodDto, makeFood, makeMeal, makeMealSpan, mealDto, mealToFoods, sortFoods, sortMeals, sumMacros,
+  buildCalendar, buildPlate, checkWindow, foodDto, makeFood, makeMeal, makeMealSpan, mealDto, sortFoods, sortMeals, sumMacros, takeMealItem,
 } from './records.js';
 import { DataError, isObject, loadSettings, parseSettings } from './settings.js';
 
@@ -68,14 +68,18 @@ export const local = {
     return { ok: true };
   },
 
-  /** "I ate this": the planned meal becomes logged foods (at `eatenAt`, scaled to the `calories` really eaten) and the plan is removed. */
-  async eatMeal(id, body) {
+  /**
+   * "I ate this", for one food of a planned meal (`body.item` is its place in the meal): it becomes a logged food (at
+   * `eatenAt`, scaled to the `calories` really eaten) and leaves the plan. Returns the food and what is left of the meal
+   * (null when that was the last food, which removes the plan).
+   */
+  async eatMealItem(id, body) {
     const s = open();
     const meal = await s.getMeal(String(id));
     if (!meal) throw new DataError('That planned meal is gone.', 404);
-    const foods = mealToFoods(meal, isObject(body) ? body : {});
-    if (!(await s.completeMeal(meal.id, foods))) throw new DataError('That planned meal is gone.', 404);
-    return { foods: foods.map(foodDto) };
+    const { food, remaining } = takeMealItem(meal, isObject(body) ? body : {});
+    if (!(await s.completeMeal(meal.id, [food], remaining))) throw new DataError('That planned meal is gone.', 404);
+    return { food: foodDto(food), meal: remaining.length ? mealDto({ ...meal, items: remaining }) : null };
   },
 
   async settings() {

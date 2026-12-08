@@ -263,8 +263,9 @@ function renderHero() {
     const when = `${whenLabel(meal.scheduledAt)}${soon ? ` (${untilLabel(meal.scheduledAt)})` : ''}`;
     badge.textContent = view.previewed ? 'Planned meal' : 'Up next';
     title.textContent = meal.name;
+    const left = plural(meal.items.length, 'food');
     sub.textContent = view.previewed
-      ? `${when} · not eaten yet${today ? '. Open Totals to confirm it.' : ''}`
+      ? `${when} · ${left} left to eat${today ? '. Confirm each one as you eat it (Items or Totals).' : ''}`
       : `${when} · nothing eaten yet today`;
   } else {
     badge.textContent = 'Nothing yet';
@@ -276,7 +277,7 @@ function renderHero() {
 function render() {
   const items = plateItems();
   renderHero();
-  state.scene?.setItems(items, { ghost: plateView().mode === 'planned' });
+  state.scene?.setItems(items); // a food that is only planned carries ghost: true and is drawn see-through
   if (nav.current === 'items') { renderItems(); state.scene?.focusItem(currentItemIndex()); }
   if (nav.current === 'totals') renderTotals();
   $('#plate-canvas').setAttribute('aria-label', items.length

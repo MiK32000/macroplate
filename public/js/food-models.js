@@ -1,51 +1,19 @@
-﻿import * as THREE from 'three';
-import { CATEGORY_META } from './foods.js';
+import * as THREE from 'three';
+import { CATEGORY_META, PRESETS } from './foods.js';
+import {
+  TAU, ball, breadSliceMaker, cyl, dome, lighten, mulberry32, part, seedFrom, shade, std, tint,
+} from './food-kit.js';
+import { PRESET_MODELS } from './food-presets.js';
 
 // Procedural food models. Every food is built from primitive shapes (no model files to
 // download), tinted by the food's color, and normalised to a footprint radius of ~1.
-
-const TAU = Math.PI * 2;
-
-/* ------------------------------------------------------------------ helpers */
-
-function mulberry32(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function seedFrom(text) {
-  let h = 2166136261;
-  for (const ch of text) {
-    h ^= ch.codePointAt(0);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
-}
-
-const std = (color, roughness = 0.65, extra = {}) =>
-  new THREE.MeshStandardMaterial({ color, roughness, metalness: 0, ...extra });
-
-function part(geo, mat, pos = [0, 0, 0], rot = [0, 0, 0], scl = [1, 1, 1]) {
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.position.set(...pos);
-  mesh.rotation.set(...rot);
-  mesh.scale.set(...scl);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  return mesh;
-}
-
-const tint = (c, rnd, h = 0.02, s = 0.06, l = 0.06) =>
-  c.clone().offsetHSL((rnd() - 0.5) * h, (rnd() - 0.5) * s, (rnd() - 0.5) * l);
-const shade = (c, k) => c.clone().multiplyScalar(k);
-const lighten = (c, t) => c.clone().lerp(new THREE.Color(0xffffff), t);
-const ball = (seg = 24) => new THREE.SphereGeometry(1, seg, Math.max(8, Math.round(seg * 0.6)));
-const dome = (seg = 32) => new THREE.SphereGeometry(1, seg, 16, 0, TAU, 0, Math.PI / 2);
+//
+// Two kinds of model:
+//   - the built-in everyday foods each have their own (food-presets.js), drawn with the amount that is
+//     actually on the plate: 1 tbsp of butter is 1/8 of a stick, 2 slices of bread are 2 slices, a cup is
+//     a cup. The food's model id is stored in its `variant`.
+//   - everything else (restaurant dishes, USDA foods, foods you add yourself) uses its category's model,
+//     below. Foods saved before the everyday models existed keep drawing this way.
 
 /* ------------------------------------------------------------- food models
    Each builder returns a Group resting on y = 0. Sizes only need to be roughly
@@ -146,29 +114,10 @@ function pasta({ rnd, color }) {
 }
 
 function bread({ color }) {
-  const shape = new THREE.Shape();
-  shape.moveTo(-0.62, -0.75);
-  shape.lineTo(0.62, -0.75);
-  shape.lineTo(0.62, 0.05);
-  shape.bezierCurveTo(0.98, 0.1, 0.98, 0.88, 0.4, 0.88);
-  shape.lineTo(-0.4, 0.88);
-  shape.bezierCurveTo(-0.98, 0.88, -0.98, 0.1, -0.62, 0.05);
-  shape.lineTo(-0.62, -0.75);
-
-  const bevel = { bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 3, curveSegments: 16 };
-  const crustGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.14, ...bevel });
-  const crumbGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.17, ...bevel });
-  crustGeo.rotateX(-Math.PI / 2);
-  crumbGeo.rotateX(-Math.PI / 2);
-  const crustMat = std(shade(color, 0.85), 0.7);
-  const crumbMat = std(lighten(color, 0.62), 0.9);
-
+  const makeSlice = breadSliceMaker(color);
   const g = new THREE.Group();
   const slice = (y, yaw, dx) => {
-    const s = new THREE.Group();
-    s.add(part(crustGeo, crustMat));
-    // Crumb is the same outline, shrunk toward the slice centre so a crust border shows.
-    s.add(part(crumbGeo, crumbMat, [0, 0, -0.009], [0, 0, 0], [0.86, 1, 0.86]));
+    const s = makeSlice();
     s.position.set(dx, y, 0);
     s.rotation.y = yaw;
     return s;
@@ -325,8 +274,6 @@ function other({ color }) {
 }
 
 /* ------------------------------------------------- restaurant-style dishes */
-
-const cyl = (top, bottom, height, seg = 32) => new THREE.CylinderGeometry(top, bottom, height, seg);
 
 /** Bun, patty, cheese, tomato, lettuce, sesame bun: `color` is the bun. */
 function burger({ rnd, color }) {
@@ -521,22 +468,73 @@ const BUILDERS = {
   burger, sandwich, wrap, pizza, soup, drink, other,
 };
 
-/** Builds one food model, centred on the origin, resting on y = 0, with a footprint radius of ~1. */
-export function buildFood(item) {
-  const meta = CATEGORY_META[item.category] ?? CATEGORY_META.other;
-  const rnd = mulberry32(seedFrom(`${item.seed}|${item.name}`));
-  const color = new THREE.Color(item.color || meta.color);
-  const model = (BUILDERS[item.category] ?? other)({ rnd, color, variant: item.variant });
+const SERVING = Object.fromEntries(PRESETS.map((p) => [p.id, p.serving]));
 
-  const wrapper = new THREE.Group();
-  wrapper.add(model);
+/** True when the food has its own everyday model, which draws the amount itself (so the plate need not shrink it). */
+export const hasAmountModel = (item) => Object.hasOwn(PRESET_MODELS, item.variant ?? '');
+
+/** Footprint radius of a model, measured the way the plate lays foods out. */
+function footprint(wrapper, { tall = false } = {}) {
   wrapper.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(wrapper);
   const size = box.getSize(new THREE.Vector3());
+  const flat = 0.5 * (0.6 * Math.max(size.x, size.z) + 0.4 * Math.hypot(size.x, size.z));
+  // The everyday models count height too, so a tall glass or can does not tower over the plate.
+  return { box, radius: tall ? Math.max(flat, 0.5 * size.y) : flat };
+}
+
+const dispose = (root) => root.traverse((o) => {
+  o.geometry?.dispose();
+  for (const m of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) m.dispose();
+});
+
+// Flat foods look lost on a plate at the same footprint as a bowl, so they are drawn a little larger.
+const FLAT_BOOST = { tortilla: 1.3, cheddar: 1.1, bacon: 1.1, bread: 1.1 };
+
+const refRadius = new Map(); // model id -> footprint radius at the usual serving, so amounts compare with each other
+
+/**
+ * Builds one food model, centred on the origin, resting on y = 0.
+ * A category model is normalised to a footprint radius of ~1. An everyday food keeps its true proportions:
+ * its usual serving has radius ~1, and more or less food is drawn bigger or smaller, within limits
+ * (a count, fill level or number of sticks always shows the exact amount).
+ */
+export function buildFood(item) {
+  const meta = CATEGORY_META[item.category] ?? CATEGORY_META.other;
+  const seedText = `${item.seed}|${item.name}`;
+  const rnd = mulberry32(seedFrom(seedText));
+  const color = new THREE.Color(item.color || meta.color);
+
+  const wrapper = new THREE.Group();
+  let scale;
+  if (hasAmountModel(item)) {
+    const id = item.variant;
+    const build = (grams) => PRESET_MODELS[id]({ rnd: mulberry32(seedFrom(seedText)), color, grams, ref: SERVING[id], id });
+    if (!refRadius.has(id)) {
+      const reference = new THREE.Group();
+      reference.add(build(SERVING[id]));
+      refRadius.set(id, footprint(reference, { tall: true }).radius);
+      dispose(reference);
+    }
+    const grams = Number.isFinite(item.grams) && item.grams > 0 ? item.grams : SERVING[id];
+    wrapper.add(build(grams));
+    const { radius } = footprint(wrapper, { tall: true });
+    const boost = FLAT_BOOST[id] ?? 1;
+    scale = 1 / refRadius.get(id);
+    const relative = radius * scale; // 1 = the usual serving
+    if (relative > 1.35) scale *= 1.35 / relative;
+    else if (relative < 0.6) scale *= 0.6 / relative;
+    scale *= boost;
+  } else {
+    wrapper.add((BUILDERS[item.category] ?? other)({ rnd, color, variant: item.variant }));
+    scale = 1 / footprint(wrapper).radius;
+  }
+
+  const model = wrapper.children[0];
+  const { box } = footprint(wrapper);
   const center = box.getCenter(new THREE.Vector3());
   model.position.set(-center.x, -box.min.y, -center.z);
-  const radius = 0.5 * (0.6 * Math.max(size.x, size.z) + 0.4 * Math.hypot(size.x, size.z));
-  wrapper.scale.setScalar(1 / radius);
+  wrapper.scale.setScalar(scale);
   wrapper.rotation.y = rnd() * TAU;
   return wrapper;
 }
