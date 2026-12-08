@@ -27,9 +27,9 @@
       <nav class="site-nav" aria-label="On this page">
         <a href="#demo">Live demo</a>
         <a href="#tour">Five views</a>
+        <a href="#labels">Labels</a>
         <a href="#looks">Make it yours</a>
         <a href="#privacy">Privacy</a>
-        <a href="#labels">Labels</a>
       </nav>
       <div class="header-actions">
         <span class="auth-links" data-signed-out>
@@ -145,6 +145,106 @@
             <div class="tour-dots" id="tour-dots" role="group" aria-label="Pick a view"></div>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- ================================== Nutrition labels ================================== -->
+    <section class="labels" id="labels" aria-labelledby="labels-heading">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="eyebrow">Fix any food with its label</p>
+          <h2 id="labels-heading">Snap the label, fix the numbers</h2>
+          <p class="sub">A food&rsquo;s numbers look off, or it shows no vitamins? Photograph its Nutrition Facts. The photo is read on your device, and you check every number before anything is saved.</p>
+        </div>
+
+        <!-- A sample label goes through the app's own label reader (label-parse.js): what it gets right, what it
+             flags and the live checks are the real thing. The numbers can be edited, but nothing is saved. -->
+        <div class="ld reveal" id="label-demo" role="group" aria-label="Live demo: update a food from a photo of its nutrition label">
+          <div class="ld-top">
+            <span class="ld-lead">
+              <span class="badge" data-mode="eaten">Live demo</span>
+              <button class="btn-link" id="ld-replay" type="button" hidden>Replay the demo</button>
+            </span>
+            <div class="try-row">
+              <span class="try-label">Try a label</span>
+              <span class="try-buttons" id="ld-buttons">
+                <button class="try-btn" type="button">Hummus</button>
+                <button class="try-btn" type="button">Corn flakes</button>
+                <button class="try-btn" type="button">Peanut butter</button>
+                <button class="try-btn" type="button">Greek yogurt</button>
+              </span>
+            </div>
+          </div>
+
+          <div class="ld-grid">
+            <figure class="ld-photo" id="ld-photo">
+              <div class="ld-frame">
+                <div class="ld-sheet" id="ld-sheet" role="img" aria-label="A sample nutrition label"></div>
+                <i class="ld-beam" aria-hidden="true"></i>
+              </div>
+              <figcaption class="ld-status" id="ld-status" role="status" aria-live="polite">Pick a food to update.</figcaption>
+            </figure>
+
+            <form class="ld-review" id="ld-review" autocomplete="off" novalidate>
+              <p class="ld-title"><strong id="ld-name">Hummus</strong><span id="ld-from"></span></p>
+              <p class="hint" id="ld-hint">Every number it reads is shown here to check against the label. Try editing one.</p>
+
+              <div class="ld-fields">
+                <label class="ld-field ld-wide" data-field="servingGrams">
+                  <span class="field-label">Serving size (g)</span>
+                  <span class="with-unit"><input class="input" id="ld-serving" type="text" inputmode="decimal" autocomplete="off" aria-label="Serving size in grams"><span class="unit">g</span></span>
+                  <span class="field-hint" data-note></span>
+                </label>
+                <label class="ld-field" data-field="calories">
+                  <span class="field-label">Calories</span>
+                  <input class="input" id="ld-calories" type="text" inputmode="decimal" autocomplete="off">
+                  <span class="field-hint" data-note></span>
+                </label>
+                <label class="ld-field" data-field="protein">
+                  <span class="field-label">Protein g</span>
+                  <input class="input" id="ld-protein" type="text" inputmode="decimal" autocomplete="off">
+                  <span class="field-hint" data-note></span>
+                </label>
+                <label class="ld-field" data-field="carbs">
+                  <span class="field-label">Carbs g</span>
+                  <input class="input" id="ld-carbs" type="text" inputmode="decimal" autocomplete="off">
+                  <span class="field-hint" data-note></span>
+                </label>
+                <label class="ld-field" data-field="fat">
+                  <span class="field-label">Fat g</span>
+                  <input class="input" id="ld-fat" type="text" inputmode="decimal" autocomplete="off">
+                  <span class="field-hint" data-note></span>
+                </label>
+              </div>
+
+              <div class="ld-micro-box">
+                <p class="field-hint" id="ld-micro-title">Vitamins &amp; minerals</p>
+                <ul class="ld-micros" id="ld-micros" aria-labelledby="ld-micro-title"></ul>
+              </div>
+
+              <div class="ld-notes" aria-live="polite">
+                <ul class="warn-list label-checks" id="ld-checks"></ul>
+                <div class="label-compare" id="ld-compare"></div>
+              </div>
+
+              <button class="btn btn-primary btn-block" id="ld-save" type="submit">Save these numbers</button>
+              <p class="ld-saved" id="ld-saved" role="status"></p>
+            </form>
+          </div>
+
+          <!-- The first-use warning of the real feature, shown once at the start. -->
+          <div class="ld-warn" id="ld-warn" role="group" aria-labelledby="ld-warn-title" hidden>
+            <div class="ld-warn-card">
+              <p class="warn-lead" id="ld-warn-title">Reading a nutrition label from a photo can make mistakes.</p>
+              <ul class="warn-list">
+                <li>A blurry photo, glare or small print can turn a 5 into a 6, or miss a line.</li>
+                <li>You see every number it read before anything is saved. Check each one against the label.</li>
+              </ul>
+              <button class="btn btn-primary btn-block" id="ld-warn-ok" type="button">I understand, continue</button>
+            </div>
+          </div>
+        </div>
+        <p class="ld-fine reveal">These are sample labels, so there is no camera here. In the app you take or choose a photo of any package. It is read on your device, never uploaded, and the numbers replace that food&rsquo;s numbers on your device only.</p>
       </div>
     </section>
 
@@ -288,106 +388,6 @@
             <p>One site that works everywhere. Add it to your home screen and it opens like an app.</p>
           </li>
         </ul>
-      </div>
-    </section>
-
-    <!-- ================================== Nutrition labels ================================== -->
-    <section class="band labels" id="labels" aria-labelledby="labels-heading">
-      <div class="wrap">
-        <div class="section-head reveal">
-          <p class="eyebrow">Fix any food with its label</p>
-          <h2 id="labels-heading">Snap the label, fix the numbers</h2>
-          <p class="sub">A food&rsquo;s numbers look off, or it shows no vitamins? Photograph its Nutrition Facts. The photo is read on your device, and you check every number before anything is saved.</p>
-        </div>
-
-        <!-- A sample label goes through the app's own label reader (label-parse.js): what it gets right, what it
-             flags and the live checks are the real thing. The numbers can be edited, but nothing is saved. -->
-        <div class="ld reveal" id="label-demo" role="group" aria-label="Live demo: update a food from a photo of its nutrition label">
-          <div class="ld-top">
-            <span class="ld-lead">
-              <span class="badge" data-mode="eaten">Live demo</span>
-              <button class="btn-link" id="ld-replay" type="button" hidden>Replay the demo</button>
-            </span>
-            <div class="try-row">
-              <span class="try-label">Try a label</span>
-              <span class="try-buttons" id="ld-buttons">
-                <button class="try-btn" type="button">Hummus</button>
-                <button class="try-btn" type="button">Corn flakes</button>
-                <button class="try-btn" type="button">Peanut butter</button>
-                <button class="try-btn" type="button">Greek yogurt</button>
-              </span>
-            </div>
-          </div>
-
-          <div class="ld-grid">
-            <figure class="ld-photo" id="ld-photo">
-              <div class="ld-frame">
-                <div class="ld-sheet" id="ld-sheet" role="img" aria-label="A sample nutrition label"></div>
-                <i class="ld-beam" aria-hidden="true"></i>
-              </div>
-              <figcaption class="ld-status" id="ld-status" role="status" aria-live="polite">Pick a food to update.</figcaption>
-            </figure>
-
-            <form class="ld-review" id="ld-review" autocomplete="off" novalidate>
-              <p class="ld-title"><strong id="ld-name">Hummus</strong><span id="ld-from"></span></p>
-              <p class="hint" id="ld-hint">Every number it reads is shown here to check against the label. Try editing one.</p>
-
-              <div class="ld-fields">
-                <label class="ld-field ld-wide" data-field="servingGrams">
-                  <span class="field-label">Serving size (g)</span>
-                  <span class="with-unit"><input class="input" id="ld-serving" type="text" inputmode="decimal" autocomplete="off" aria-label="Serving size in grams"><span class="unit">g</span></span>
-                  <span class="field-hint" data-note></span>
-                </label>
-                <label class="ld-field" data-field="calories">
-                  <span class="field-label">Calories</span>
-                  <input class="input" id="ld-calories" type="text" inputmode="decimal" autocomplete="off">
-                  <span class="field-hint" data-note></span>
-                </label>
-                <label class="ld-field" data-field="protein">
-                  <span class="field-label">Protein g</span>
-                  <input class="input" id="ld-protein" type="text" inputmode="decimal" autocomplete="off">
-                  <span class="field-hint" data-note></span>
-                </label>
-                <label class="ld-field" data-field="carbs">
-                  <span class="field-label">Carbs g</span>
-                  <input class="input" id="ld-carbs" type="text" inputmode="decimal" autocomplete="off">
-                  <span class="field-hint" data-note></span>
-                </label>
-                <label class="ld-field" data-field="fat">
-                  <span class="field-label">Fat g</span>
-                  <input class="input" id="ld-fat" type="text" inputmode="decimal" autocomplete="off">
-                  <span class="field-hint" data-note></span>
-                </label>
-              </div>
-
-              <div class="ld-micro-box">
-                <p class="field-hint" id="ld-micro-title">Vitamins &amp; minerals</p>
-                <ul class="ld-micros" id="ld-micros" aria-labelledby="ld-micro-title"></ul>
-              </div>
-
-              <div class="ld-notes" aria-live="polite">
-                <ul class="warn-list label-checks" id="ld-checks"></ul>
-                <div class="label-compare" id="ld-compare"></div>
-              </div>
-
-              <button class="btn btn-primary btn-block" id="ld-save" type="submit">Save these numbers</button>
-              <p class="ld-saved" id="ld-saved" role="status"></p>
-            </form>
-          </div>
-
-          <!-- The first-use warning of the real feature, shown once at the start. -->
-          <div class="ld-warn" id="ld-warn" role="group" aria-labelledby="ld-warn-title" hidden>
-            <div class="ld-warn-card">
-              <p class="warn-lead" id="ld-warn-title">Reading a nutrition label from a photo can make mistakes.</p>
-              <ul class="warn-list">
-                <li>A blurry photo, glare or small print can turn a 5 into a 6, or miss a line.</li>
-                <li>You see every number it read before anything is saved. Check each one against the label.</li>
-              </ul>
-              <button class="btn btn-primary btn-block" id="ld-warn-ok" type="button">I understand, continue</button>
-            </div>
-          </div>
-        </div>
-        <p class="ld-fine reveal">These are sample labels, so there is no camera here. In the app you take or choose a photo of any package. It is read on your device, never uploaded, and the numbers replace that food&rsquo;s numbers on your device only.</p>
       </div>
     </section>
 

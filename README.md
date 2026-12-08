@@ -14,13 +14,13 @@ and an empty plate means nothing is eaten or planned.
 
 The home page has no analytics and loads nothing from other sites. Its demos are the real thing, not
 screenshots: you can type a meal in the box and the real voice-entry parser (`public/js/voice-parse.js`)
-puts it on a real 3D plate (`public/js/plate.js`) while the calories and macros add up. Below it: the five
-screens as an animated tour, every food model (drawn once and scrolled past), a phone whose theme, accent,
-background and plate you can change, an animation of what stays on your device and what the server sees
-(only a hash of your email, a hash of your password, and a random account id), and a demo of
-**updating a food from its nutrition label**: sample labels are read by the app's real label reader
-(`public/js/label-parse.js`), the numbers land in the same kind of check-and-edit form, doubtful ones are
-marked and the live checks run on whatever you change (nothing is saved, and there is no camera on the page).
+puts it on a real 3D plate (`public/js/plate.js`) while the calories and macros add up. Below it: every food
+model (drawn once and scrolled past), the five screens as an animated tour, a demo of
+**updating a food from its nutrition label** (sample labels are read by the app's real label reader,
+`public/js/label-parse.js`, the numbers land in the same kind of check-and-edit form, doubtful ones are
+marked and the live checks run on whatever you change; nothing is saved, and there is no camera on the page),
+a phone whose theme, accent, background and plate you can change, and an animation of what stays on your
+device and what the server sees (only a hash of your email, a hash of your password, and a random account id).
 The home page's fine print and footer say that all food numbers are estimates and where they come from. Everything honours
 "reduce motion", and if WebGL is unavailable the plates are drawn flat instead.
 

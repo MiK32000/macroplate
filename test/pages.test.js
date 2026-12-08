@@ -73,7 +73,7 @@ describe('pages', () => {
 
   test('the home page has the nutrition-label demo: every place its script fills in is in the page, and the nav reaches it', async () => {
     const html = await (await fetch(`${base}/`)).text();
-    assert.match(html, /<section class="band labels" id="labels"/);
+    assert.match(html, /<section class="labels" id="labels"/);
     assert.match(html, /<a href="#labels">Labels<\/a>/);
     assert.match(html, /id="label-demo"[^>]*role="group"/);
     const script = read(path.join(PUBLIC, 'js', 'landing', 'label-demo.js'));
