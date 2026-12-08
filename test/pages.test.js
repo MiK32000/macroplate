@@ -7,6 +7,8 @@ import { createApp, importMapHashes, ROOT } from '../server/app.js';
 import { openDb } from '../server/db.js';
 import { TRY_PHRASES } from '../public/js/landing/demo-meals.js';
 import { EXAMPLES } from '../public/js/landing/label-demo-data.js';
+import { EXAMPLES as MODEL_EXAMPLES } from '../public/js/landing/model-demo-data.js';
+import { MODEL_CHOICES } from '../public/js/model-choices.js';
 
 // The pages themselves: the home page (/), the app (/app/), and what they are allowed to load.
 
@@ -84,6 +86,48 @@ describe('pages', () => {
     for (const key of ['servingGrams', 'calories', 'protein', 'carbs', 'fat']) assert.ok(html.includes(`data-field="${key}"`), key);
     // The page starts it, once the section has been looked at, and it plays no sound and loads nothing from outside.
     assert.match(read(path.join(PUBLIC, 'js', 'landing.js')), /initLabelDemo\(\{ seen: seen\.labels \}\)/);
+  });
+
+  test('the home page has the look-picker demo after "Your plate, your colors": every place its script fills in is in the page, and the nav reaches it', async () => {
+    const html = await (await fetch(`${base}/`)).text();
+    const at = (marker) => html.indexOf(marker);
+    assert.ok(at('<section class="looks" id="looks"') > 0);
+    assert.ok(at('<section class="looks" id="looks"') < at('<section class="models" id="models"'), 'after the colors section');
+    assert.ok(at('<section class="models" id="models"') < at('id="privacy"'), 'before the privacy band');
+    assert.match(html, /<a href="#models">Your foods<\/a>/);
+    assert.match(html, /id="model-demo"[^>]*role="group"/);
+    const script = read(path.join(PUBLIC, 'js', 'landing', 'model-demo.js'));
+    const wanted = new Set([...script.matchAll(/\$\('#([a-z-]+)'\)/g)].map((m) => m[1]));
+    for (const id of wanted) assert.ok(html.includes(`id="${id}"`), `model-demo.js needs #${id}, which the page does not have`);
+    assert.ok(wanted.size >= 10, `only ${wanted.size} places were found in model-demo.js`);
+    // Its "Try" buttons are in the page itself and name the sample foods it plays (the page writes ’ as an entity).
+    const buttons = [...new RegExp('id="md-buttons">([\\s\\S]*?)</span>').exec(html)[1].matchAll(/<button class="try-btn" type="button">([^<]+)<\/button>/g)]
+      .map((m) => m[1].replaceAll('&rsquo;', '’'));
+    assert.deepEqual(buttons, MODEL_EXAMPLES.map((e) => e.button));
+    // The page says how many looks there are, and it is the number the picker really has.
+    assert.ok(html.includes(`${MODEL_CHOICES.length} looks`), `the page should say "${MODEL_CHOICES.length} looks"`);
+    assert.match(read(path.join(PUBLIC, 'js', 'landing.js')), /initModelDemo\(\{ seen: seen\.models/);
+  });
+
+  test('the app has the look-picker pop-up for custom foods, and the picker shows the same models without loading anything from outside', async () => {
+    const html = await (await fetch(`${base}/app/`)).text();
+    assert.match(html, /<dialog id="models"/);
+    for (const id of ['models-title', 'models-body', 'models-close']) assert.match(html, new RegExp(`id="${id}"`), id);
+    assert.ok(!(await (await fetch(`${base}/`)).text()).includes('id="models-body"'), 'only the app has the pop-up');
+    for (const file of ['carousel-math.js', 'model-choices.js', 'model-carousel.js', 'model-ring-3d.js', 'model-dialog.js', 'landing/model-demo.js', 'landing/model-demo-data.js']) {
+      const res = await fetch(`${base}/js/${file}`);
+      assert.equal(res.status, 200, file);
+      const source = await res.text();
+      assert.ok(!/https?:\/\//.test(source.replace(/\/\/.*$/gm, '')), `${file} should not name another site`);
+    }
+    // The picker is a plain list of the models the app has: no new third-party code, nothing inline.
+    const ring = read(path.join(PUBLIC, 'js', 'model-ring-3d.js'));
+    assert.ok(!/innerHTML|cssText|setAttribute\('style'/.test(ring + read(path.join(PUBLIC, 'js', 'model-carousel.js')) + read(path.join(PUBLIC, 'js', 'model-dialog.js'))));
+    // Left means the item on the left, with the arrow keys and with a swipe.
+    const carousel = read(path.join(PUBLIC, 'js', 'model-carousel.js'));
+    assert.match(carousel, /ArrowLeft/);
+    assert.match(carousel, /ArrowRight/);
+    assert.match(read(path.join(PUBLIC, 'css', 'styles.css')), /\.mc-stage\s*\{[^}]*touch-action:\s*pan-y/);
   });
 
   test('the app lives at /app/ (and /app goes there), and no longer holds the sign-in form', async () => {

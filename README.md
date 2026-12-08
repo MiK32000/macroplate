@@ -19,7 +19,9 @@ model (drawn once and scrolled past), the five screens as an animated tour, a de
 **updating a food from its nutrition label** (sample labels are read by the app's real label reader,
 `public/js/label-parse.js`, the numbers land in the same kind of check-and-edit form, doubtful ones are
 marked and the live checks run on whatever you change; nothing is saved, and there is no camera on the page),
-a phone whose theme, accent, background and plate you can change, and an animation of what stays on your
+a phone whose theme, accent, background and plate you can change, a demo of **giving a food of your own a
+look** (the app's real look picker, a ring of 3D models turned with the arrow keys or a swipe, picks one for a
+sample food and it appears on a real 3D plate; nothing is saved), and an animation of what stays on your
 device and what the server sees (only a hash of your email, a hash of your password, and a random account id).
 The home page's fine print and footer say that all food numbers are estimates and where they come from. Everything honours
 "reduce motion", and if WebGL is unavailable the plates are drawn flat instead.
@@ -126,6 +128,15 @@ burger, a sub or hot dog as a sandwich, a burrito or taco as a wrap, a pizza sli
 tomato soup is red and Zuppa Toscana is creamy), and a cup for drinks (a paper cup for coffee and tea, a clear cup with a straw for
 sodas, juices and shakes). Anything unrecognised gets a plain mound, and you can pick the look yourself under **Add > Custom food > Looks like**.
 The matching rules are in `public/js/food-category.js` and the kind-of-food models in `public/js/food-models.js`; the everyday foods' own models are described under Serving sizes.
+
+**Giving a custom food a look.** Under **Add > Custom food**, **Looks like** opens a pop-up with one of the app's 51 3D models in front of you: a plain mound
+(what a custom food was always drawn as), the 44 everyday foods (a banana, a stick of butter, a glass of milk...) and six dishes (burger, sub, hot dog, wrap, soup, noodle soup),
+in a ring that loops (the last model is just left of the first). It is a horizontal, circular choice: on a phone, **swipe or drag** and the ring follows your finger, so dragging right
+brings the model on the left to the front and dragging left brings the one on the right; one ordinary swipe moves one model. On a computer, the **left arrow** shows the model on the left and the **right arrow**
+the one on the right (Home and End jump to the ends), and tapping or clicking a model beside the front one brings it forward. Chips under the ring (Meat & fish, Grains & bread, Fruit & veg...) jump to a group.
+**Use this look** saves the choice as the food's `category`, `variant` and `color`, the same three fields the rest of the app already draws foods from, so the look follows the
+food onto the plate, into plans and history, and into backups and device transfers, with nothing new to store. An everyday food's look is drawn from its amount, like the foods it came from, and the
+servings list switches to fluid ounces and cups for a drink. The ring is a single 3D scene that is built only when the pop-up opens (a few models at a time), and a device that cannot draw 3D shows the look's color in place of the model, with the same swipe, arrow keys, buttons, names and groups.
 
 ## Vitamins and minerals
 
@@ -268,6 +279,8 @@ Any host that runs Node 22.13+ works: run `npm ci` then `npm start`, set `HOST=0
 | QR code maker (byte mode, error correction M, versions 1-10; drawn on the device, no outside service; tested against the standard's worked example and a decoder) | `public/js/landing/qr-code.js`, `test/qr-code.test.js` |
 | Home page demos: self-playing meal and typing, tour, look customiser, food gallery, flat plate drawing | `public/js/landing/hero-demo.js`, `demo-meals.js` (pure, tested), `typewriter.js`, `tour.js`, `look-demo.js`, `food-gallery.js`, `flat-plate.js` |
 | Home page: nutrition-label demo (sample labels through the real label reader, editable; the labels are pure and tested) | `public/js/landing/label-demo.js`, `label-demo-data.js`, `test/label-demo-data.test.js` |
+| Home page: look-picker demo (a sample food is typed, the real picker is turned with arrow keys and group chips, and the look lands on a 3D plate; the sample foods and the route are pure and tested) | `public/js/landing/model-demo.js`, `model-demo-data.js`, `test/model-demo-data.test.js` |
+| The look picker for custom foods: the 51 looks and their groups (pure, tested), the ring's arithmetic (pure, tested), the carousel (swipe, arrow keys, chips, caption), its single 3D scene, and the pop-up | `public/js/model-choices.js`, `carousel-math.js`, `model-carousel.js`, `model-ring-3d.js`, `model-dialog.js`, `test/model-choices.test.js`, `test/carousel-math.test.js` |
 | What the app says about its numbers being estimates and where they come from (Settings card, plate totals, restaurant search) | `public/js/disclosure.js` |
 | Home page: wait for the first look, then keep running (`firstView`, `[data-start-on-view]`); the look picked for the whole page | `public/js/landing/first-view.js`, `page-look.js`, `public/css/site.css` |
 | Quick looks (the five presets) used by Settings and the home page | `public/js/look-presets.js` (pure, tested) |

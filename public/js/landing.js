@@ -104,6 +104,7 @@ const seen = {
   tour: firstView($('#tour-map'), { threshold: 0.3 }),
   looks: firstView($('#look-phone'), { threshold: 0.3 }),
   labels: firstView($('#label-demo'), { threshold: 0.25 }),
+  models: firstView($('#model-demo'), { threshold: 0.25 }),
 };
 
 function safely(name, load) {
@@ -127,6 +128,11 @@ async function loadDemos() {
   safely('tour', async () => (await import('./landing/tour.js')).initTour({ seen: seen.tour }));
   // The label demo is plain page parts too (no 3D), so it is set up at once and plays when first looked at.
   safely('label demo', async () => (await import('./landing/label-demo.js')).initLabelDemo({ seen: seen.labels }));
+  // The look-picker demo has two 3D pieces (the ring, a plate). They are made last, after the food pictures.
+  let picturesDrawn;
+  const modelsMayDraw = new Promise((resolve) => { picturesDrawn = resolve; });
+  safely('look picker demo', async () => (await import('./landing/model-demo.js'))
+    .initModelDemo({ seen: seen.models, load3d: modelsMayDraw.then(settle) }));
   const hero = safely('hero demo', async () => (await import('./landing/hero-demo.js'))
     .initHeroDemo({ seen: seen.hero, mayStart: heroMayStart }));
   const looks = safely('look demo', async () => (await import('./landing/look-demo.js'))
@@ -136,6 +142,7 @@ async function loadDemos() {
   platesBuilt();
   await settle();
   await gallery.loadPictures(); // one picture per frame: small slices of work, not one long one
+  picturesDrawn();
 }
 loadDemos();
 

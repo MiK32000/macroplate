@@ -29,6 +29,7 @@
         <a href="#tour">Five views</a>
         <a href="#labels">Labels</a>
         <a href="#looks">Make it yours</a>
+        <a href="#models">Your foods</a>
         <a href="#privacy">Privacy</a>
       </nav>
       <div class="header-actions">
@@ -290,6 +291,64 @@
             <div class="setting"><p class="sub-title">Plate</p><div class="swatches" id="look-plate-style" role="group" aria-label="Plate style"></div></div>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- ================================== Your own foods ================================== -->
+    <section class="models" id="models" aria-labelledby="models-heading">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="eyebrow">Your own foods</p>
+          <h2 id="models-heading">Give your own foods a look</h2>
+          <p class="sub">Add a food no list has, then pick which of the app&rsquo;s 3D models draws it on your plate. The picker is a ring that loops round: swipe it on a phone, or press the arrow keys on a computer.</p>
+        </div>
+
+        <!-- The look picker is the app's own (model-carousel.js), made here with the same code. The foods are samples;
+             nothing is saved, and nothing leaves this page. -->
+        <div class="md reveal" id="model-demo" role="group" aria-label="Live demo: choose a 3D model for a food you add yourself">
+          <div class="md-top">
+            <span class="md-lead">
+              <span class="badge" data-mode="eaten">Live demo</span>
+              <button class="btn-link" id="md-replay" type="button" hidden>Replay the demo</button>
+            </span>
+            <div class="try-row">
+              <span class="try-label">Try a food</span>
+              <span class="try-buttons" id="md-buttons">
+                <button class="try-btn" type="button">Grandma&rsquo;s lasagna</button>
+                <button class="try-btn" type="button">Chicken burrito</button>
+                <button class="try-btn" type="button">Mango smoothie</button>
+                <button class="try-btn" type="button">Dad&rsquo;s chili</button>
+              </span>
+            </div>
+          </div>
+
+          <div class="md-grid">
+            <div class="md-food">
+              <div class="md-plate" id="md-plate" role="img" aria-label="Your food on a 3D plate"></div>
+              <p class="md-cap" id="md-cap"></p>
+              <form class="md-form" id="md-form" autocomplete="off" novalidate>
+                <label class="field">
+                  <span class="field-label">Name</span>
+                  <input class="input" id="md-name" type="text" maxlength="40" placeholder="e.g. Grandma&rsquo;s lasagna" autocomplete="off">
+                </label>
+                <div class="field">
+                  <span class="field-label">Looks like</span>
+                  <button class="look-btn" id="md-looks" type="button">
+                    <span class="dot" id="md-dot"></span><span class="look-name" id="md-looks-name">Plain mound</span><span class="look-go" aria-hidden="true">&rsaquo;</span>
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <div class="md-pop" id="md-pop" role="group" aria-labelledby="md-pop-title">
+              <p class="md-pop-title" id="md-pop-title">Pick a look</p>
+              <div id="md-carousel"></div>
+              <button class="btn btn-primary btn-block" id="md-use" type="button">Use this look</button>
+              <p class="md-status" id="md-status" role="status" aria-live="polite"></p>
+            </div>
+          </div>
+        </div>
+        <p class="ld-fine reveal">These are sample foods. In the app, a food you add yourself starts as a plain mound until you pick one of the 51 looks, and it keeps that look on the plate, in your plans and in your history. Only you see it: the food stays on your device.</p>
       </div>
     </section>
 
