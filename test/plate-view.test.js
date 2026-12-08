@@ -22,6 +22,26 @@ describe('what is on the plate', () => {
     assert.deepEqual(plateView().items, []);
   });
 
+  test('a meal planned for tomorrow is not on the plate, not even see-through', () => {
+    const tomorrow = { ...meal([food('Pasta', 400)], NOW + 86_400_000), id: 'm2', name: 'Tomorrow' };
+    // Nothing else: the plate is empty (the plan is known, for the calendar, but it is not drawn).
+    state.data = { mode: 'empty', eaten: [], totals: { calories: 0 }, next: tomorrow, upcoming: [tomorrow], planned: [] };
+    const none = plateView();
+    assert.equal(none.mode, 'empty');
+    assert.deepEqual(plateItems(), []);
+    assert.equal(none.meal, null);
+    // With something eaten today, only that is on the plate.
+    state.data = { mode: 'eaten', eaten: [eaten('Toast', 90)], totals: { calories: 90 }, next: tomorrow, upcoming: [tomorrow], planned: [] };
+    const some = plateView();
+    assert.equal(some.mode, 'eaten');
+    assert.deepEqual(some.items.map((i) => i.name), ['Toast']);
+    assert.ok(some.items.every((i) => !i.ghost && i.mealId === undefined), 'nothing to confirm');
+    // Even if the data has no `planned` list at all, the next meal (tomorrow's) is not drawn.
+    state.data = { mode: 'planned', eaten: [], totals: { calories: 0 }, next: tomorrow, upcoming: [tomorrow] };
+    assert.equal(plateView().mode, 'empty');
+    assert.deepEqual(plateItems(), []);
+  });
+
   test('foods eaten today are solid', () => {
     state.data = { mode: 'eaten', eaten: [eaten('Toast', 90)], totals: { calories: 90 }, next: null, upcoming: [] };
     const view = plateView();
@@ -30,9 +50,9 @@ describe('what is on the plate', () => {
     assert.ok(view.items.every((i) => !i.ghost));
   });
 
-  test('the next planned meal is see-through, and each food knows its place in the meal', () => {
+  test('a meal planned for today is see-through, and each food knows its place in the meal', () => {
     const dinner = meal([food('Chicken', 248), food('Rice', 260)], NOW + 3600_000);
-    state.data = { mode: 'planned', eaten: [], totals: { calories: 0 }, next: dinner, upcoming: [dinner] };
+    state.data = { mode: 'planned', eaten: [], totals: { calories: 0 }, next: dinner, upcoming: [dinner], planned: [dinner] };
     const view = plateView();
     assert.equal(view.mode, 'planned');
     assert.equal(view.eatenCount, 0);

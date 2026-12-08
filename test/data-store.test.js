@@ -167,17 +167,18 @@ describe('the data API the screens use', () => {
     await assert.rejects(local.deleteFood(added.id), (e) => e.status === 404 && /Not found/.test(e.message));
   });
 
-  test('planning: a meal, then a repeating plan, shows as "up next" until food is eaten', async () => {
+  test('planning: a meal for today is on the plate, the repeating plan (later days) is not until its day', async () => {
     await fresh();
     const now = Date.now();
     const [start, end] = dayOf(now);
-    await local.addMeal({ name: 'Dinner', scheduledAt: now + 2 * 3600_000, items: [chicken] });
+    await local.addMeal({ name: 'Dinner', scheduledAt: Math.min(now + 2 * 3600_000, end - 1000), items: [chicken] }); // still today, even late in the evening
     const span = await local.addMealSpan({ name: 'Lunch prep', items: [chicken], times: [now + DAY, now + 2 * DAY, now + 3 * DAY] });
     assert.equal(span.created, 3);
     const planned = await local.plate(start, end);
     assert.equal(planned.mode, 'planned');
     assert.equal(planned.next.name, 'Dinner');
     assert.equal(planned.upcoming.length, 4);
+    assert.deepEqual(planned.planned.map((m) => m.name), ['Dinner'], 'today\'s meal only; the repeating ones are on later days');
     // Food eaten meanwhile goes on the plate beside the plan; the plan stays (it is not replaced).
     await local.addFood({ ...chicken });
     const after = await local.plate(start, end);
@@ -186,7 +187,10 @@ describe('the data API the screens use', () => {
     assert.deepEqual(after.planned.map((m) => m.name), ['Dinner'], 'today\'s meal; the repeating ones are on later days');
     assert.equal(after.upcoming.length, 4);
     await local.deleteMeal(planned.next.id);
-    assert.equal((await local.plate(start, end)).mode, 'planned', 'the next day\'s meal is next');
+    const left = await local.plate(start, end);
+    assert.equal(left.mode, 'eaten', 'only meals for later days are left, and they are not on today\'s plate');
+    assert.deepEqual(left.planned, []);
+    assert.equal(left.upcoming.length, 3, 'still planned, and on the calendar');
     await assert.rejects(local.deleteMeal(planned.next.id), (e) => e.status === 404);
   });
 
@@ -195,7 +199,7 @@ describe('the data API the screens use', () => {
     const now = Date.now();
     const [start, end] = dayOf(now);
     const rice = { name: 'Rice', category: 'rice', grams: 200, calories: 260, protein: 5, carbs: 56, fat: 0.5 };
-    const { meal: planned } = await local.addMeal({ name: 'Dinner', scheduledAt: now + 2 * 3600_000, items: [chicken, rice] });
+    const { meal: planned } = await local.addMeal({ name: 'Dinner', scheduledAt: Math.min(now + 2 * 3600_000, end - 1000), items: [chicken, rice] });
 
     // A bad time or a missing food changes nothing: the whole meal is still planned.
     await assert.rejects(local.eatMealItem(planned.id, { item: 0, eatenAt: now + DAY }), /in the future/);

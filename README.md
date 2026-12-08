@@ -2,8 +2,8 @@
 
 A mobile-friendly macro tracking web app. Sign in, and the home screen shows what you
 ate today on a 3D plate. The meals you planned for today stay on it too, see-through, beside
-what you ate (if nothing is planned for today, your next planned meal is shown that way),
-and an empty plate means nothing is eaten or planned.
+what you ate (a meal planned for tomorrow or later is not on the plate until its own day),
+and an empty plate means nothing is eaten or planned for today.
 
 ## The two pages
 
@@ -63,7 +63,7 @@ Everything is one page. Home is in the middle and the other screens sit around i
 
 ## Planned meals on the plate, and confirming them
 
-- **Planned foods never leave the plate until you eat them.** The plate is today's eaten foods (solid, first) plus every food of every meal planned for today (see-through), including a planned meal whose time has passed but that you have not confirmed. Add or eat something new and it lands on the plate *beside* the see-through foods; nothing see-through is removed. When nothing is planned for today, the next planned meal (another day) is shown see-through instead. The plate holds the latest nine foods (the see-through ones are always counted last, so they are the ones kept), and the totals count everything on it.
+- **Planned foods never leave the plate until you eat them.** The plate is today's eaten foods (solid, first) plus every food of every meal planned for today (see-through), including a planned meal whose time has passed but that you have not confirmed. Add or eat something new and it lands on the plate *beside* the see-through foods; nothing see-through is removed. A meal planned for tomorrow or any later day is **not** on the plate today, not even see-through: it appears on its own day (the plate moves over at midnight). The plate holds the latest nine foods (the see-through ones are always counted last, so they are the ones kept), and the totals count everything on it.
 
 - **See a plan on the plate.** In the Calendar, pick a day and tap a meal under **Planned**: the app goes back to the home screen and shows that meal on the plate, **see-through**, with "Planned meal" above it. **Back to today's plate** under the title returns to what you ate. Item macros and Plate totals describe the planned meal while it is shown.
 - **Confirm each food as you eat it.** If the planned meal is for today, every food in it has its own **Confirm** button in the Plate totals list (and **Confirm eaten** on that food's Item macros screen), not one button for the whole plate. It asks for the **time eaten** (now, unless you change it; a time that has not happened yet is refused) and the **calories eaten** of that food. Leave the calories alone for all of it, or type fewer (or more) and that food, with its macros and vitamins, is scaled in proportion (the box shows the share and the protein, carbs and fat that go with it). A food with no calories (black coffee, water) is confirmed as it is.

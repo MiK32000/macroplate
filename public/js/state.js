@@ -45,15 +45,15 @@ function plannedView(meals, previewed, eaten, main = meals[0]) {
  *   mode 'eaten'   - today's foods (solid) and nothing planned
  *   mode 'planned' - planned meals: their foods not eaten yet are see-through (`items` with `ghost: true`), after the
  *                    `eatenCount` solid foods eaten today. All of today's planned meals (even one whose time has passed
- *                    and is not confirmed), or the next one when none is for today; a meal picked in the calendar
- *                    (`previewed`) is shown as well.
+ *                    and is not confirmed), and nothing planned for a later day (tomorrow's meal waits for tomorrow);
+ *                    a meal picked in the calendar (`previewed`) is shown as well.
  *   mode 'empty'   - nothing
  * `meal` is the planned meal the heading is about; `items` and `totals` are everything on the plate.
  */
 export function plateView() {
   const d = state.data;
   const eaten = d?.eaten ?? [];
-  let meals = d?.planned ?? (d?.next ? [d.next] : []);
+  let meals = d?.planned ?? []; // the meals planned for today (the data layer leaves out later days)
   if (state.preview && !meals.some((meal) => meal.id === state.preview.id)) {
     meals = [...meals, state.preview].sort((a, b) => a.scheduledAt - b.scheduledAt);
   }

@@ -178,17 +178,30 @@ describe('the home plate', () => {
     assert.equal(plate.next.name, 'Dinner');
   });
 
-  test('every planned meal of today is on the plate (even one whose time has passed); a later day only when none is today', () => {
+  test('every planned meal of today is on the plate (even one whose time has passed); meals of later days are not', () => {
     const END = NOW + 6 * 3600_000; // end of "today" for this test
     const lunch = meal('Lunch', NOW - 2 * 3600_000); // earlier today, not confirmed yet
     const dinner = meal('Dinner', NOW + 3600_000);
     const friday = meal('Friday', NOW + 3 * 86_400_000);
     const both = buildPlate({ eaten: [], upcoming: [friday, dinner, lunch], now: NOW, end: END });
     assert.deepEqual(both.planned.map((m) => m.name), ['Lunch', 'Dinner']);
-    assert.deepEqual(both.upcoming.map((m) => m.name), ['Lunch', 'Dinner', 'Friday']);
-    const later = buildPlate({ eaten: [food('x', NOW - 1000)], upcoming: [friday, meal('Saturday', NOW + 4 * 86_400_000)], now: NOW, end: END });
-    assert.deepEqual(later.planned.map((m) => m.name), ['Friday'], 'only the next one');
-    assert.equal(later.mode, 'planned');
+    assert.deepEqual(both.upcoming.map((m) => m.name), ['Lunch', 'Dinner', 'Friday'], 'still known, for the calendar and the timer');
+    assert.equal(both.mode, 'planned');
+  });
+
+  test('a meal planned for tomorrow is not on today\'s plate, not even see-through; it is there once its day comes', () => {
+    const END = NOW + 6 * 3600_000; // midnight, in this test
+    const tomorrow = meal('Breakfast', END + 3600_000); // just after midnight
+    const lastMinute = meal('Late snack', END - 60_000); // the last minute of today
+    const first = meal('Midnight snack', END); // the first moment of tomorrow
+    const none = buildPlate({ eaten: [], upcoming: [tomorrow, first], now: NOW, end: END });
+    assert.deepEqual(none.planned, []);
+    assert.equal(none.mode, 'empty', 'nothing eaten and nothing planned for today');
+    assert.equal(buildPlate({ eaten: [food('x', NOW - 1000)], upcoming: [tomorrow], now: NOW, end: END }).mode, 'eaten', 'only what was eaten');
+    assert.deepEqual(buildPlate({ eaten: [], upcoming: [tomorrow, lastMinute, first], now: NOW, end: END }).planned.map((m) => m.name), ['Late snack']);
+    // The next day: the same meal, with the day's end moved on, is on the plate.
+    const next = buildPlate({ eaten: [], upcoming: [tomorrow], now: END + 1000, end: END + 86_400_000 });
+    assert.deepEqual(next.planned.map((m) => m.name), ['Breakfast']);
     assert.deepEqual(buildPlate({ eaten: [], upcoming: [], now: NOW, end: END }).planned, []);
   });
 });
