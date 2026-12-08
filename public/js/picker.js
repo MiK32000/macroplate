@@ -1,6 +1,7 @@
 import { createAmount } from './amount.js';
 import { api } from './api.js';
 import { CHAINS, chainByName } from './chains.js';
+import { ESTIMATE_SHORT } from './disclosure.js';
 import { clear, h } from './dom.js';
 import {
   CATEGORIES, CATEGORY_META, PRESETS, macrosFor, withLabelNumbers,
@@ -20,7 +21,7 @@ import { chip, field, numberInput } from './ui.js';
 // in USDA as packaged products, so they are not offered here, though typing a name still searches.
 const CHIP_IDS = ['mcdonalds', 'burgerking', 'wendys', 'tacobell', 'kfc', 'subway', 'pizzahut', 'dominos', 'dunkin', 'arbys', 'dairyqueen', 'littlecaesars'];
 const POPULAR_CHAINS = CHIP_IDS.map((id) => CHAINS.find((c) => c.id === id)).filter(Boolean);
-const SOURCE_NOTE = 'Menu data: USDA FoodData Central. Restaurant entries are older (around 2018) and not every chain is included, so check the restaurant\'s own nutrition page for exact numbers.';
+const SOURCE_NOTE = `Menu data: USDA FoodData Central, looked up through MacroPlate's server. ${ESTIMATE_SHORT} Restaurant entries are older (around 2018) and not every chain is included, so check the restaurant's own nutrition page for exact numbers.`;
 
 /** One line saying whether a food comes with vitamins and minerals. */
 const microNote = (m, labeled = false) => {

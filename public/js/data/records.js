@@ -209,17 +209,28 @@ export const sortMeals = (meals) => [...meals].sort(byTime('scheduledAt'));
 
 /* ---------------------------------------------------------------- views */
 
-/** What the home screen shows: today's foods, else the next planned meal, else an empty plate. */
-export function buildPlate({ eaten, upcoming, now }) {
+/**
+ * What the home screen shows. Today's foods are solid. Planned meals that are not eaten yet stay on the plate,
+ * see-through, whatever else is logged: `upcoming` is every planned meal from the start of today on (one whose
+ * time has passed is still waiting to be confirmed), and `planned` is the ones drawn: all of today's, or when
+ * none is planned for today, the next one. `end` is the end of today (it defaults to the next midnight).
+ * mode 'planned' (something is planned), else 'eaten' (only foods), else 'empty'.
+ */
+export function buildPlate({ eaten, upcoming, now, end }) {
   const foods = sortFoods(eaten).map(foodDto);
   const next = sortMeals(upcoming).slice(0, 10).map(mealDto);
+  const day = new Date(now);
+  const dayEnd = Number.isFinite(end) ? end : new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime();
+  const today = next.filter((meal) => meal.scheduledAt < dayEnd);
+  const planned = today.length ? today : next.slice(0, 1);
   return {
     now,
-    mode: foods.length ? 'eaten' : next.length ? 'planned' : 'empty',
+    mode: planned.length ? 'planned' : foods.length ? 'eaten' : 'empty',
     eaten: foods,
     totals: sumMacros(foods),
     next: next[0] ?? null,
     upcoming: next,
+    planned,
   };
 }
 

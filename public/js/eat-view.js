@@ -72,8 +72,9 @@ export function openEat(meal, index) {
         });
         dialog.close();
         toast(`${food.name} eaten at ${timeLabel(eatenAt)} · ${kcal(eaten)}`);
-        // What is left of the meal stays on the plate, see-through, beside the solid food just eaten.
-        state.preview = rest;
+        // What is left of the meal stays on the plate, see-through, beside the solid food just eaten (it is one of
+        // today's planned meals, so it is there anyway). A meal picked in the calendar stays picked while it has foods.
+        if (state.preview?.id === meal.id) state.preview = rest;
         emit('mutated');
       } catch (err) {
         error.textContent = err.message;

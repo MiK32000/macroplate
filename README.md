@@ -1,8 +1,9 @@
 # MacroPlate
 
 A mobile-friendly macro tracking web app. Sign in, and the home screen shows what you
-ate today on a 3D plate. If you haven't eaten yet today it shows your next planned meal
-(see-through) with its time, and if nothing is planned it shows an empty plate.
+ate today on a 3D plate. The meals you planned for today stay on it too, see-through, beside
+what you ate (if nothing is planned for today, your next planned meal is shown that way),
+and an empty plate means nothing is eaten or planned.
 
 ## The two pages
 
@@ -15,8 +16,12 @@ The home page has no analytics and loads nothing from other sites. Its demos are
 screenshots: you can type a meal in the box and the real voice-entry parser (`public/js/voice-parse.js`)
 puts it on a real 3D plate (`public/js/plate.js`) while the calories and macros add up. Below it: the five
 screens as an animated tour, every food model (drawn once and scrolled past), a phone whose theme, accent,
-background and plate you can change, and an animation of what stays on your device and what the server sees
-(only a hash of your email, a hash of your password, and a random account id). Everything honours
+background and plate you can change, an animation of what stays on your device and what the server sees
+(only a hash of your email, a hash of your password, and a random account id), and a demo of
+**updating a food from its nutrition label**: sample labels are read by the app's real label reader
+(`public/js/label-parse.js`), the numbers land in the same kind of check-and-edit form, doubtful ones are
+marked and the live checks run on whatever you change (nothing is saved, and there is no camera on the page).
+The home page's fine print and footer say that all food numbers are estimates and where they come from. Everything honours
 "reduce motion", and if WebGL is unavailable the plates are drawn flat instead.
 
 - **Whatever you pick in "Make it yours" changes the whole page**, not just the phone: light or dark, accent color,
@@ -55,6 +60,8 @@ Everything is one page. Home is in the middle and the other screens sit around i
 - Item macros and Plate totals always open at the top (calories and macros first), and each food on the Item macros screen starts at the top of its card, even if you had scrolled the vitamin list down before. The first food is shown every time you open Item macros.
 
 ## Planned meals on the plate, and confirming them
+
+- **Planned foods never leave the plate until you eat them.** The plate is today's eaten foods (solid, first) plus every food of every meal planned for today (see-through), including a planned meal whose time has passed but that you have not confirmed. Add or eat something new and it lands on the plate *beside* the see-through foods; nothing see-through is removed. When nothing is planned for today, the next planned meal (another day) is shown see-through instead. The plate holds the latest nine foods (the see-through ones are always counted last, so they are the ones kept), and the totals count everything on it.
 
 - **See a plan on the plate.** In the Calendar, pick a day and tap a meal under **Planned**: the app goes back to the home screen and shows that meal on the plate, **see-through**, with "Planned meal" above it. **Back to today's plate** under the title returns to what you ate. Item macros and Plate totals describe the planned meal while it is shown.
 - **Confirm each food as you eat it.** If the planned meal is for today, every food in it has its own **Confirm** button in the Plate totals list (and **Confirm eaten** on that food's Item macros screen), not one button for the whole plate. It asks for the **time eaten** (now, unless you change it; a time that has not happened yet is refused) and the **calories eaten** of that food. Leave the calories alone for all of it, or type fewer (or more) and that food, with its macros and vitamins, is scaled in proportion (the box shows the share and the protein, carbs and fat that go with it). A food with no calories (black coffee, water) is confirmed as it is.
@@ -131,6 +138,12 @@ iron, magnesium, potassium, zinc, sodium).
 - **Unknown is not zero.** If a food does not list a nutrient, it is left out rather than counted as 0. Totals show a `*` when some foods on the plate did not list that nutrient, so the real amount may be higher. Nutrients no food lists are not shown at all.
 - Daily Values are the adult FDA values (`public/js/nutrients.js`); they are a general reference, not personal medical advice. Packaged (Branded) USDA entries often list only the nutrients printed on the label, and a few built-in foods (corn flakes, hummus, flour tortilla) have no vitamin data yet; a photo of the food's nutrition label (next section) fills in whatever its label lists.
 - Vitamins are stored on your device with the rest of each meal, and older backups and foods without them keep working.
+
+**All food numbers are estimates.** They are typical values, not measurements of your exact portion, and they are not medical advice. The app says
+so, and where each kind comes from, in **Settings > About the numbers** (wording in `public/js/disclosure.js`), in short on the plate totals and the
+restaurant search, and on the home page (fine print and footer). The sources: built-in foods are typical USDA FoodData Central values; restaurant and packaged-food
+search results are fetched by the server from the FoodData Central API with the server's own key (`FDC_API_KEY`, never sent to the browser); a food updated from a
+label uses the numbers printed on the package, as read from the photo and checked by you; a custom food uses what you typed.
 
 Set a free key from <https://fdc.nal.usda.gov/api-key-signup> as `FDC_API_KEY` (in Render's Environment tab, or your shell for local use).
 Without one the shared `DEMO_KEY` is used, which is limited to a handful of requests per hour for everyone and is usually exhausted.
@@ -254,6 +267,8 @@ Any host that runs Node 22.13+ works: run `npm ci` then `npm start`, set `HOST=0
 | Log in / Sign up / QR code pop-up (animation, Back button, `/#login`, forms) | `public/js/landing/auth-dialog.js` |
 | QR code maker (byte mode, error correction M, versions 1-10; drawn on the device, no outside service; tested against the standard's worked example and a decoder) | `public/js/landing/qr-code.js`, `test/qr-code.test.js` |
 | Home page demos: self-playing meal and typing, tour, look customiser, food gallery, flat plate drawing | `public/js/landing/hero-demo.js`, `demo-meals.js` (pure, tested), `typewriter.js`, `tour.js`, `look-demo.js`, `food-gallery.js`, `flat-plate.js` |
+| Home page: nutrition-label demo (sample labels through the real label reader, editable; the labels are pure and tested) | `public/js/landing/label-demo.js`, `label-demo-data.js`, `test/label-demo-data.test.js` |
+| What the app says about its numbers being estimates and where they come from (Settings card, plate totals, restaurant search) | `public/js/disclosure.js` |
 | Home page: wait for the first look, then keep running (`firstView`, `[data-start-on-view]`); the look picked for the whole page | `public/js/landing/first-view.js`, `page-look.js`, `public/css/site.css` |
 | Quick looks (the five presets) used by Settings and the home page | `public/js/look-presets.js` (pure, tested) |
 | Remembers your theme and colours so the home page and the app match | `public/js/appearance.js` |
@@ -302,5 +317,5 @@ Any host that runs Node 22.13+ works: run `npm ci` then `npm start`, set `HOST=0
 
 ## Notes
 
-- Nutrition numbers in `foods.js` are approximate values per 100 g.
+- Nutrition numbers in `foods.js` are estimates: typical values per 100 g (see "All food numbers are estimates" above).
 - The plate shows up to 9 foods at a time (the latest ones); totals count everything.

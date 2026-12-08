@@ -338,6 +338,114 @@ h2 { font-size: clamp(1.7rem, 3.6vw, 2.5rem); line-height: 1.15; letter-spacing:
 .f-ico.g { --tint: #8a63c7; --tint-bg: color-mix(in srgb, #8a63c7 16%, transparent); }
 .f-ico.h { --tint: var(--muted); --tint-bg: var(--surface-2); }
 
+/* ------------------------------------------------------- nutrition label demo */
+
+.ld {
+  position: relative; display: flex; flex-direction: column; gap: 16px; width: min(100%, 1000px); margin-inline: auto; padding: 16px;
+  border: 1px solid var(--line); border-radius: 30px; box-shadow: var(--shadow);
+  background: radial-gradient(120% 70% at 50% 0%, var(--hero-1), var(--hero-2));
+}
+.ld-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 2px 6px 0; }
+.ld .try-btn[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.ld-grid { display: grid; gap: 22px; align-items: start; }
+@media (min-width: 860px) { .ld-grid { grid-template-columns: minmax(0, 0.92fr) minmax(0, 1fr); gap: 30px; padding: 4px 10px 8px; } }
+
+/* The "photo": a printed label on a table, with a beam that sweeps over it while it is read. */
+.ld-photo { margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.ld-frame {
+  position: relative; overflow: hidden; padding: 16px 14px; border-radius: 20px; border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--ink) 9%, var(--surface-2));
+}
+.ld-sheet {
+  position: relative; box-sizing: border-box; padding: 8px 10px 10px; background: #fff; color: #111; border: 2px solid #111; border-radius: 3px;
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 0.78rem; line-height: 1.25; transform: rotate(-0.8deg);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.22);
+}
+.ld-sheet:empty { display: grid; place-items: center; background: color-mix(in srgb, var(--surface) 70%, transparent); color: var(--muted); border: 2px dashed var(--line); box-shadow: none; transform: none; }
+.ld-sheet:empty::before { content: "Your photo of the label appears here"; padding: 16px; text-align: center; font-size: 0.9rem; font-weight: 600; }
+.ld-sheet p { margin: 0; }
+.ld-nf-title { font-size: 1.55rem; font-weight: 900; line-height: 1.05; letter-spacing: -0.01em; }
+.ld-nf-small { font-size: 0.74rem; }
+.ld-nf-serving, .ld-nf-cal { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; font-size: 0.95rem; }
+.ld-nf-cal b:first-child { font-size: 1.3rem; font-weight: 900; }
+.ld-nf-cal .big { font-size: 2.1rem; font-weight: 900; line-height: 1; }
+.ld-nf-dv { text-align: right; font-size: 0.7rem; font-weight: 700; padding-bottom: 1px; }
+.ld-rule { border: 0; margin: 3px 0; background: #111; height: 1px; }
+.ld-rule.thick { height: 5px; }
+.ld-rule.heavy { height: 8px; margin: 2px 0; }
+.ld-rule.medium { height: 4px; }
+.ld-row { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; border-top: 1px solid #111; }
+.ld-row > b { font-weight: 800; }
+.ld-row.indent { padding-left: 14px; }
+.ld-row.indent span b, .ld-row.thin span b { font-weight: 400; }
+.ld-row.thin { font-weight: 400; }
+.ld-row.italic span { font-style: italic; }
+.ld-doubt { border-radius: 3px; background: #ffe6a8; box-shadow: 0 0 0 3px #e0922b; animation: ld-doubt 1.3s ease-in-out infinite; }
+.ld-beam {
+  position: absolute; left: 0; right: 0; top: -60px; height: 56px; opacity: 0; pointer-events: none;
+  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--accent) 38%, transparent)); border-bottom: 2px solid var(--accent);
+}
+.ld-frame.scanning .ld-beam { animation: ld-scan 1.7s linear 1 both; }
+.ld-lead { display: inline-flex; align-items: center; gap: 12px; height: 34px; } /* the same height with or without the Replay button */
+.ld-lead .btn-link { min-height: 0; padding: 0; }
+.ld-status { min-height: 2.8em; color: var(--muted); font-size: 0.88rem; line-height: 1.4; text-align: center; text-wrap: balance; }
+
+/* The review form: the same boxes, marks and checks as the app's. */
+.ld-review { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.ld-title { margin: 0; font-size: 1.05rem; }
+.ld-title strong { font-size: 1.2rem; }
+.ld-title span { color: var(--muted); font-size: 0.88rem; }
+.ld-review .hint { margin: 0; }
+.ld-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 10px; }
+.ld-wide { grid-column: 1 / -1; }
+.ld-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ld-field .input { padding: 0 10px; min-height: 44px; font-variant-numeric: tabular-nums; }
+.ld-wide .with-unit .input { max-width: 130px; }
+.ld-field .field-hint { min-height: 1.4em; line-height: 1.4; }
+.ld-field .field-hint.ok { color: var(--accent); font-weight: 650; }
+.ld-micro-box { display: flex; flex-direction: column; gap: 6px; }
+.ld-micros { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; }
+.ld-micros li {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line);
+  font-size: 0.78rem; font-weight: 550; animation: chip-pop 0.35s both; animation-delay: calc(var(--i, 0) * 70ms);
+}
+.ld-micros li b { font-variant-numeric: tabular-nums; }
+.ld-notes { display: flex; flex-direction: column; gap: 8px; }
+.ld-saved { margin: 0; min-height: 3.1em; font-size: 0.88rem; font-weight: 600; }
+.ld-saved.ok { color: var(--accent); }
+.ld-saved.err { color: var(--danger); }
+.input.read-in { animation: ld-read 0.9s ease-out; }
+.btn.pressed { transform: scale(0.97); filter: brightness(0.92); }
+@media (max-width: 520px) {
+  .ld { gap: 12px; padding: 12px; border-radius: 24px; }
+  .ld-grid { gap: 14px; }
+  .ld-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; }
+  .ld-frame { padding: 10px 8px; }
+  .ld-sheet { padding: 6px 8px 8px; font-size: 0.64rem; line-height: 1.2; }
+  .ld-nf-title { font-size: 1.15rem; }
+  .ld-nf-small { font-size: 0.6rem; }
+  .ld-nf-serving { font-size: 0.8rem; }
+  .ld-nf-cal b:first-child { font-size: 1.05rem; }
+  .ld-nf-cal .big { font-size: 1.6rem; }
+  .ld-nf-dv { font-size: 0.6rem; }
+  .ld-rule.heavy { height: 6px; }
+  .ld-rule.thick { height: 4px; }
+  .ld-row { padding: 1px 0; }
+  .ld-row.indent { padding-left: 10px; }
+  .ld-saved { min-height: 4.6em; }
+}
+
+/* The first-use warning, as the app shows it, laid over the card. On a phone the card is tall, so the warning
+   stays in view as the page scrolls past it. */
+.ld-warn { position: absolute; inset: 0; z-index: 3; display: grid; align-items: start; justify-items: center; padding: 16px; border-radius: 30px; background: color-mix(in srgb, var(--bg) 72%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.ld-warn-card { position: sticky; top: 84px; display: flex; flex-direction: column; gap: 12px; width: min(100%, 420px); padding: 20px; border-radius: 22px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); }
+@media (min-width: 860px) {
+  .ld-warn { align-items: center; }
+  .ld-warn-card { position: static; }
+}
+.ld-warn:not([hidden]) .ld-warn-card { animation: pop-in 0.35s both; }
+.ld-fine { width: min(100%, 44em); margin: 18px auto 0; text-align: center; color: var(--muted); font-size: 0.9rem; text-wrap: pretty; }
+
 /* ------------------------------------------------------------ call to action */
 
 .cta { padding: clamp(48px, 8vw, 96px) 0; background: radial-gradient(110% 120% at 50% 0%, var(--hero-1), var(--hero-2)); border-top: 1px solid var(--line); }
@@ -350,6 +458,7 @@ h2 { font-size: clamp(1.7rem, 3.6vw, 2.5rem); line-height: 1.15; letter-spacing:
 
 .site-footer { padding: 26px 0 calc(30px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
 .footer-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
+.footer-inner .hint { flex: 1 1 300px; min-width: 0; max-width: 46em; text-wrap: pretty; }
 
 /* ----------------------------------------------- Log in / Sign up pop-up */
 
@@ -419,9 +528,13 @@ h2 { font-size: clamp(1.7rem, 3.6vw, 2.5rem); line-height: 1.15; letter-spacing:
 @keyframes fade-out { to { opacity: 0; } }
 @keyframes tab-pop { 50% { transform: scale(1.04); } }
 @keyframes qr-in { from { transform: scale(0.92); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes ld-scan { from { top: -60px; opacity: 1; } to { top: 100%; opacity: 1; } }
+@keyframes ld-doubt { 50% { box-shadow: 0 0 0 5px #e0922b; } }
+@keyframes ld-read { from { background: var(--accent-soft); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); } }
 
 @media (prefers-reduced-motion: reduce) {
   .blob, .kicker-dot, .live-dot, .marquee-track, .food-card img, .flow-chips li, .wall, .packet, .say.typing .mic::after { animation: none; }
+  .ld-beam, .ld-doubt, .ld-micros li, .input.read-in, .ld-warn:not([hidden]) .ld-warn-card, .ld-frame.scanning .ld-beam { animation: none; }
   .reveal { opacity: 1; transform: none; transition: none; }
   .auth-dialog[open], .auth-dialog.closing, .auth-dialog[open]::backdrop, .auth-dialog.closing::backdrop, .auth-dialog .tab[aria-selected="true"], .qr-panel { animation: none; }
   .marquee { overflow-x: auto; }

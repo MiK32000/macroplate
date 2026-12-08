@@ -1,6 +1,6 @@
 import { api } from './api.js';
 import { local } from './data/local.js';
-import { per100FromServing } from './data/labels.js';
+import { per100FromServing, per100Text } from './data/labels.js';
 import { clear, h } from './dom.js';
 import { kcal, toast } from './format.js';
 import {
@@ -26,7 +26,6 @@ const dialog = $('#label');
 const warning = $('#label-warn');
 let session = 0; // bumped whenever the dialog closes or starts over, so a slow reading cannot land in the wrong place
 
-const per100Text = (n) => `${Math.round(n.calories)} kcal · P ${Math.round(n.protein * 10) / 10} g · C ${Math.round(n.carbs * 10) / 10} g · F ${Math.round(n.fat * 10) / 10} g`;
 const numberOrNull = (input) => (input.value.trim() === '' || !Number.isFinite(Number(input.value)) ? null : Number(input.value));
 
 /* ------------------------------------------------------------ the warning */

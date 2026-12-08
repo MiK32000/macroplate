@@ -2,6 +2,7 @@ import {
   ACCENTS, BACKGROUNDS, PLATE_STYLES, THEMES, rememberLook,
 } from './appearance.js';
 import { api } from './api.js';
+import { ABOUT_NUMBERS } from './disclosure.js';
 import { clear, h } from './dom.js';
 import { kcal, toast } from './format.js';
 import {
@@ -323,6 +324,14 @@ function labelsCard() {
     empty, list,
     h('p', { class: 'field-hint', text: 'The picture is read on this device and is never uploaded. You check and fix every number before it is saved. Meals you already logged keep the numbers they had.' }));
 }
+
+/** "About the numbers": every food number is an estimate, and where each kind comes from. */
+function aboutNumbersCard() {
+  return section('About the numbers', 'Every nutrition number in MacroPlate is an estimate.',
+    h('ul', { class: 'warn-list about-numbers' },
+      ABOUT_NUMBERS.map((item) => h('li', {}, h('strong', { text: `${item.lead} ` }), item.text))));
+}
+
 export function renderSettings() {
   const s = state.settings;
   const body = clear($('#settings-body'));
@@ -399,6 +408,8 @@ export function renderSettings() {
       browserBarRow()),
 
     labelsCard(),
+
+    aboutNumbersCard(),
 
     dataCard(),
 

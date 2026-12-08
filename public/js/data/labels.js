@@ -34,6 +34,11 @@ export function per100FromServing(values, servingGrams) {
   return out;
 }
 
+const tenth = (n) => Math.round(n * 10) / 10;
+
+/** A food's per-100 g numbers in one line, for "was / now" comparisons: "250 kcal · P 7.1 g · C 14.3 g · F 21.4 g". */
+export const per100Text = (n) => `${Math.round(n.calories)} kcal · P ${tenth(n.protein)} g · C ${tenth(n.carbs)} g · F ${tenth(n.fat)} g`;
+
 /** Checks one food's label values. Returns `{ id, entry }` ready to store, or throws a DataError with a message to show. */
 export function parseLabel(id, body, now = Date.now()) {
   if (typeof id !== 'string' || !ID.test(id)) throw bad('Invalid food.');

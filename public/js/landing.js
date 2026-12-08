@@ -103,6 +103,7 @@ const seen = {
   hero: firstView($('#demo'), { threshold: 0.2 }),
   tour: firstView($('#tour-map'), { threshold: 0.3 }),
   looks: firstView($('#look-phone'), { threshold: 0.3 }),
+  labels: firstView($('#label-demo'), { threshold: 0.25 }),
 };
 
 function safely(name, load) {
@@ -124,6 +125,8 @@ async function loadDemos() {
   const heroMayStart = Promise.race([new Promise((resolve) => { platesBuilt = resolve; }), after(3000)]);
 
   safely('tour', async () => (await import('./landing/tour.js')).initTour({ seen: seen.tour }));
+  // The label demo is plain page parts too (no 3D), so it is set up at once and plays when first looked at.
+  safely('label demo', async () => (await import('./landing/label-demo.js')).initLabelDemo({ seen: seen.labels }));
   const hero = safely('hero demo', async () => (await import('./landing/hero-demo.js'))
     .initHeroDemo({ seen: seen.hero, mayStart: heroMayStart }));
   const looks = safely('look demo', async () => (await import('./landing/look-demo.js'))

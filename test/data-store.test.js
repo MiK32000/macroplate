@@ -178,9 +178,15 @@ describe('the data API the screens use', () => {
     assert.equal(planned.mode, 'planned');
     assert.equal(planned.next.name, 'Dinner');
     assert.equal(planned.upcoming.length, 4);
+    // Food eaten meanwhile goes on the plate beside the plan; the plan stays (it is not replaced).
     await local.addFood({ ...chicken });
-    assert.equal((await local.plate(start, end)).mode, 'eaten');
+    const after = await local.plate(start, end);
+    assert.equal(after.mode, 'planned');
+    assert.equal(after.eaten.length, 1);
+    assert.deepEqual(after.planned.map((m) => m.name), ['Dinner'], 'today\'s meal; the repeating ones are on later days');
+    assert.equal(after.upcoming.length, 4);
     await local.deleteMeal(planned.next.id);
+    assert.equal((await local.plate(start, end)).mode, 'planned', 'the next day\'s meal is next');
     await assert.rejects(local.deleteMeal(planned.next.id), (e) => e.status === 404);
   });
 
@@ -205,7 +211,8 @@ describe('the data API the screens use', () => {
     assert.deepEqual(first.meal.items.map((i) => i.name), ['Rice']);
     assert.equal(first.meal.totals.calories, 260);
     let plate = await local.plate(start, end);
-    assert.equal(plate.mode, 'eaten');
+    assert.equal(plate.mode, 'planned', 'the rice is still planned, so it stays on the plate beside the chicken');
+    assert.equal(plate.eaten.length, 1);
     assert.equal(plate.totals.calories, 124);
     assert.equal(plate.upcoming.length, 1);
     assert.equal(plate.upcoming[0].items.length, 1);

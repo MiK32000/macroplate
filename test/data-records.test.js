@@ -163,11 +163,33 @@ describe('the home plate', () => {
     assert.equal(planned.mode, 'planned');
     assert.equal(planned.next.name, 'Lunch'); // the soonest, however they were stored
     assert.deepEqual(planned.upcoming.map((m) => m.name), ['Lunch', 'Dinner']);
-    const eaten = buildPlate({ eaten: [food('b', NOW - 1000), food('a', NOW - 5000)], upcoming: [meal('Dinner', NOW + 1000)], now: NOW });
+    const eaten = buildPlate({ eaten: [food('b', NOW - 1000), food('a', NOW - 5000)], upcoming: [], now: NOW });
     assert.equal(eaten.mode, 'eaten');
     assert.deepEqual(eaten.eaten.map((f) => f.name), ['a', 'b']); // oldest first
     assert.equal(eaten.totals.calories, 200);
     assert.equal(eaten.eaten[0].createdAt, undefined); // only the fields the screens use
+  });
+
+  test('a planned meal stays on the plate when food is eaten: the plate is "planned", with the eaten foods beside it', () => {
+    const plate = buildPlate({ eaten: [food('b', NOW - 1000)], upcoming: [meal('Dinner', NOW + 1000)], now: NOW });
+    assert.equal(plate.mode, 'planned');
+    assert.deepEqual(plate.planned.map((m) => m.name), ['Dinner']);
+    assert.equal(plate.totals.calories, 100, 'totals are what was eaten; the planned meal has its own');
+    assert.equal(plate.next.name, 'Dinner');
+  });
+
+  test('every planned meal of today is on the plate (even one whose time has passed); a later day only when none is today', () => {
+    const END = NOW + 6 * 3600_000; // end of "today" for this test
+    const lunch = meal('Lunch', NOW - 2 * 3600_000); // earlier today, not confirmed yet
+    const dinner = meal('Dinner', NOW + 3600_000);
+    const friday = meal('Friday', NOW + 3 * 86_400_000);
+    const both = buildPlate({ eaten: [], upcoming: [friday, dinner, lunch], now: NOW, end: END });
+    assert.deepEqual(both.planned.map((m) => m.name), ['Lunch', 'Dinner']);
+    assert.deepEqual(both.upcoming.map((m) => m.name), ['Lunch', 'Dinner', 'Friday']);
+    const later = buildPlate({ eaten: [food('x', NOW - 1000)], upcoming: [friday, meal('Saturday', NOW + 4 * 86_400_000)], now: NOW, end: END });
+    assert.deepEqual(later.planned.map((m) => m.name), ['Friday'], 'only the next one');
+    assert.equal(later.mode, 'planned');
+    assert.deepEqual(buildPlate({ eaten: [], upcoming: [], now: NOW, end: END }).planned, []);
   });
 });
 

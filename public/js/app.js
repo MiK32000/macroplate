@@ -210,9 +210,10 @@ async function refresh() {
   await revalidatePreview();
   render();
 
-  // Re-evaluate when the planned meal's time passes or the day rolls over, whichever is first.
+  // Re-evaluate when the next planned meal's time comes (it goes from "Up next" to waiting to be confirmed) or the day
+  // rolls over, whichever is first. A meal whose time has passed stays on the plate until it is eaten or removed.
   clearTimeout(refreshTimer);
-  const next = state.data.next?.scheduledAt ?? Infinity;
+  const next = (state.data.upcoming ?? []).find((meal) => meal.scheduledAt > Date.now())?.scheduledAt ?? Infinity;
   const wait = Math.min(next, end) - Date.now() + 500;
   refreshTimer = setTimeout(refresh, Math.min(Math.max(wait, 1000), 2 ** 31 - 1));
 }
@@ -269,13 +270,16 @@ function renderHero() {
     const meal = view.meal;
     const today = isTodaysMeal(meal);
     const soon = today && meal.scheduledAt > Date.now();
+    const late = today && !soon; // its time has passed and it is not confirmed yet
     const when = `${whenLabel(meal.scheduledAt)}${soon ? ` (${untilLabel(meal.scheduledAt)})` : ''}`;
-    badge.textContent = view.previewed ? 'Planned meal' : 'Up next';
+    badge.textContent = view.previewed ? 'Planned meal' : late ? 'Planned' : 'Up next';
     title.textContent = meal.name;
     const left = plural(meal.items.length, 'food');
+    const others = view.meals.length > 1 ? ` · ${plural(view.meals.length - 1, 'other meal')} planned too` : '';
+    const eatenNote = view.eatenCount ? `${plural(view.eatenCount, 'food')} eaten today` : 'nothing eaten yet today';
     sub.textContent = view.previewed
-      ? `${when} · ${left} left to eat${today ? '. Confirm each one as you eat it (Items or Totals).' : ''}`
-      : `${when} · nothing eaten yet today`;
+      ? `${when} · ${left} left to eat${today ? '. Confirm each one as you eat it (Items or Totals).' : ''}${others}`
+      : `${when}${late ? ' · confirm each food as you eat it (Items or Totals)' : ''} · ${eatenNote}${others}`;
   } else {
     badge.textContent = 'Nothing yet';
     title.textContent = 'Your plate is empty';

@@ -22,8 +22,8 @@ export const local = {
     checkWindow(start, end, 2);
     const s = open();
     const now = Date.now();
-    const [eaten, upcoming] = await Promise.all([s.foodsBetween(start, end), s.mealsFrom(now, 200)]);
-    return buildPlate({ eaten, upcoming, now });
+    const [eaten, upcoming] = await Promise.all([s.foodsBetween(start, end), s.mealsFrom(start, 200)]);
+    return buildPlate({ eaten, upcoming, now, end });
   },
 
   async calendar(start, end, tz) {

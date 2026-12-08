@@ -6,6 +6,7 @@ import { after, before, describe, test } from 'node:test';
 import { createApp, importMapHashes, ROOT } from '../server/app.js';
 import { openDb } from '../server/db.js';
 import { TRY_PHRASES } from '../public/js/landing/demo-meals.js';
+import { EXAMPLES } from '../public/js/landing/label-demo-data.js';
 
 // The pages themselves: the home page (/), the app (/app/), and what they are allowed to load.
 
@@ -60,12 +61,28 @@ describe('pages', () => {
     // Sections whose CSS animations wait for a first look.
     for (const id of ['foods', 'privacy', 'start']) assert.match(html, new RegExp(`id="${id}"[^>]*data-start-on-view`), id);
     // The "Try" buttons are in the page itself (the hero card does not grow when JS adds them) and say what the demo plays.
-    const buttons = [...html.matchAll(/<button class="try-btn" type="button">([^<]+)<\/button>/g)].map((m) => m[1]);
-    assert.deepEqual(buttons, TRY_PHRASES);
+    const buttonsIn = (id) => [...new RegExp(`id="${id}">([\\s\\S]*?)</span>`).exec(html)[1].matchAll(/<button class="try-btn" type="button">([^<]+)<\/button>/g)].map((m) => m[1]);
+    assert.deepEqual(buttonsIn('try-buttons'), TRY_PHRASES);
+    // The label demo's buttons are in the page too, and name the sample labels it plays.
+    assert.deepEqual(buttonsIn('ld-buttons'), EXAMPLES.map((e) => e.button));
     const css = read(path.join(PUBLIC, 'css', 'site.css'));
     assert.match(css, /\[data-start-on-view\]:not\(\.running\)[\s\S]*animation-play-state: paused/);
     // .live is the "LIVE DEMO" badge's style: sections must not be given that class.
     assert.ok(!read(path.join(PUBLIC, 'js', 'landing', 'first-view.js')).includes("classList.add('live')"));
+  });
+
+  test('the home page has the nutrition-label demo: every place its script fills in is in the page, and the nav reaches it', async () => {
+    const html = await (await fetch(`${base}/`)).text();
+    assert.match(html, /<section class="band labels" id="labels"/);
+    assert.match(html, /<a href="#labels">Labels<\/a>/);
+    assert.match(html, /id="label-demo"[^>]*role="group"/);
+    const script = read(path.join(PUBLIC, 'js', 'landing', 'label-demo.js'));
+    const wanted = new Set([...script.matchAll(/\$\('#([a-z-]+)'\)/g)].map((m) => m[1]));
+    for (const id of wanted) assert.ok(html.includes(`id="${id}"`), `label-demo.js needs #${id}, which the page does not have`);
+    assert.ok(wanted.size >= 12, `only ${wanted.size} places were found in label-demo.js`);
+    for (const key of ['servingGrams', 'calories', 'protein', 'carbs', 'fat']) assert.ok(html.includes(`data-field="${key}"`), key);
+    // The page starts it, once the section has been looked at, and it plays no sound and loads nothing from outside.
+    assert.match(read(path.join(PUBLIC, 'js', 'landing.js')), /initLabelDemo\(\{ seen: seen\.labels \}\)/);
   });
 
   test('the app lives at /app/ (and /app goes there), and no longer holds the sign-in form', async () => {

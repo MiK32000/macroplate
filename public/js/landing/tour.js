@@ -12,7 +12,7 @@ const STEP_MS = 3400;
 const PAUSE_AFTER_CLICK_MS = 9000;
 
 const VIEWS = {
-  home: { title: 'Home', label: 'Home', text: 'Your plate in 3D: what you ate today, or your next planned meal. Drag it to spin.' },
+  home: { title: 'Home', label: 'Home', text: 'Your plate in 3D: what you ate today, with your planned meals see-through beside it. Drag it to spin.' },
   up: { title: 'Item macros', label: 'Items', text: 'Press ↑ to look at one food at a time. The plate turns to it and zooms in, and ← → move to the next food.' },
   down: { title: 'Plate totals', label: 'Totals', text: 'Press ↓ for the whole plate: calories, macros, and a tab for vitamins and minerals.' },
   left: { title: 'Settings', label: 'Settings', text: 'Press ← to pick your look, your daily limit and your usual serving sizes.' },
