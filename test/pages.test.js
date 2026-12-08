@@ -75,6 +75,7 @@ describe('pages', () => {
     const html = await (await fetch(`${base}/`)).text();
     assert.match(html, /<section class="labels" id="labels"/);
     assert.match(html, /<a href="#labels">Labels<\/a>/);
+    assert.match(html, /Photo is deleted after transcribing/);
     assert.match(html, /id="label-demo"[^>]*role="group"/);
     const script = read(path.join(PUBLIC, 'js', 'landing', 'label-demo.js'));
     const wanted = new Set([...script.matchAll(/\$\('#([a-z-]+)'\)/g)].map((m) => m[1]));
