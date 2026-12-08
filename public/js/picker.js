@@ -4,13 +4,14 @@ import { CHAINS, chainByName } from './chains.js';
 import { ESTIMATE_SHORT } from './disclosure.js';
 import { clear, h } from './dom.js';
 import { CATEGORY_META, PRESETS, macrosFor, withLabelNumbers } from './foods.js';
-import { DEFAULT_LOOK, colorOfChoice, lookFields } from './model-choices.js';
-import { pickLook } from './model-dialog.js';
+import { DEFAULT_LOOK, lookFields } from './model-choices.js';
+import { createLookButton } from './model-dialog.js';
+import { myFoods, useMyFoods } from './my-foods.js';
 import { NUTRIENTS, NUTRIENT_KEYS } from './nutrients.js';
 import {
-  GRAM_OPTION, defaultAmount, genericPortions, lookupPortions, presetPortions,
+  GRAM_OPTION, defaultAmount, fitPortion, genericPortions, lookupPortions, presetPortions,
 } from './portions.js';
-import { state } from './state.js';
+import { emit, state } from './state.js';
 import { chip, field, numberInput } from './ui.js';
 
 // The food chooser used by the add/plan sheet and the voice review screen.
@@ -36,8 +37,9 @@ const kcalLabel = (item) => (item.serving
 
 export function createPicker() {
   let source = 'foods';   // 'foods' | 'restaurants'
-  let selected = null;    // { kind: 'preset', preset } | { kind: 'custom' } | { kind: 'lookup', item }
+  let selected = null;    // { kind: 'preset', preset } | { kind: 'mine', food } | { kind: 'custom' } | { kind: 'lookup', item }
   let read = null;        // returns the current food entry from the detail inputs
+  let lastCustom = null;  // the "Custom food" that get() last handed over, kept in "Your foods" once it has been added
   let chain = null;       // restaurant filter
   let searchToken = 0;
   let debounce = 0;
@@ -47,10 +49,21 @@ export function createPicker() {
     class: 'input', type: 'search', placeholder: 'Search foods…', autocomplete: 'off', 'aria-label': 'Search foods',
   });
   const chips = h('div', { class: 'chips', role: 'group', 'aria-label': 'Foods' });
-  const foodsPane = h('div', { class: 'picker-pane' }, foodsSearch, chips);
+  // The foods this person added themselves and kept come first (Settings > Your foods lists them).
+  const mineHeading = h('p', { class: 'picker-heading', text: 'Your foods', hidden: true });
+  const mineChips = h('div', { class: 'chips', role: 'group', 'aria-label': 'Your foods', hidden: true });
+  const everydayHeading = h('p', { class: 'picker-heading', text: 'Everyday foods', hidden: true });
+  const foodsPane = h('div', { class: 'picker-pane' }, foodsSearch, mineHeading, mineChips, everydayHeading, chips);
 
   function renderChips() {
     const q = foodsSearch.value.trim().toLowerCase();
+    const mine = myFoods().filter((f) => !q || f.name.toLowerCase().includes(q));
+    clear(mineChips);
+    for (const food of mine) {
+      mineChips.append(chip(food.name, food.color ?? CATEGORY_META[food.category].color,
+        selected?.food?.id === food.id, () => choose({ kind: 'mine', food })));
+    }
+    for (const el of [mineHeading, mineChips, everydayHeading]) el.hidden = mine.length === 0;
     clear(chips);
     for (const preset of PRESETS) {
       if (q && !preset.name.toLowerCase().includes(q)) continue;
@@ -127,6 +140,7 @@ export function createPicker() {
       return;
     }
     if (selected.kind === 'preset') presetDetail(selected.preset);
+    else if (selected.kind === 'mine') mineDetail(selected.food);
     else if (selected.kind === 'custom') customDetail();
     else lookupDetail(selected.item);
   }
@@ -160,29 +174,40 @@ export function createPicker() {
     };
   }
 
+  /** A food this person added and kept: like an everyday food, it starts at the amount they typed for it. */
+  function mineDetail(food) {
+    const portions = genericPortions(food.category === 'drink' ? 'drink' : 'other');
+    const start = fitPortion(portions, food.serving);
+    const summary = h('p', { class: 'macro-summary' });
+    const note = h('p', { class: 'field-hint' });
+    const amount = createAmount({ options: portions, option: start.option, count: start.count, onChange: () => update() });
+    function update() {
+      const m = macrosFor(food.per100, amount.grams());
+      summary.textContent = `${m.calories} kcal · P ${m.protein} g · C ${m.carbs} g · F ${m.fat} g (${Math.round(amount.grams())} g)`;
+      note.textContent = microNote(m, Boolean(food.labelAt));
+    }
+    update();
+    detail.append(
+      h('p', { class: 'detail-title' }, h('strong', { text: food.name }), h('span', { class: 'result-sub', text: ' · Your food' })),
+      amount.el, summary, note,
+      h('p', { class: 'field-hint', text: 'Change its numbers, look or amount in Settings, under Your foods.' }));
+    read = () => {
+      const grams = Math.round(amount.grams() * 10) / 10;
+      return {
+        name: food.name, category: food.category, color: food.color, variant: food.variant,
+        grams, ...(amount.portion() ? { portion: amount.portion() } : {}), ...macrosFor(food.per100, grams),
+      };
+    };
+  }
+
   function customDetail() {
     const name = h('input', { class: 'input', type: 'text', maxlength: '80', placeholder: 'e.g. Grandma’s lasagna' });
     // Grams to start with (a label gives grams), or ounces / fluid ounces if that is what you measured.
     const amount = createAmount({ options: genericPortions('other'), option: GRAM_OPTION, count: '' });
 
     // "Looks like": which of the app's 3D models draws this food on the plate. A pop-up turns through all of them.
-    let look = DEFAULT_LOOK;
-    const lookDot = h('span', { class: 'dot' });
-    const lookName = h('span', { class: 'look-name' });
-    const lookButton = h('button', { type: 'button', class: 'look-btn', 'aria-haspopup': 'dialog' },
-      lookDot, lookName, h('span', { class: 'look-go', 'aria-hidden': 'true', text: '›' }));
-    function showLook() {
-      lookDot.style.setProperty('--dot', colorOfChoice(look));
-      lookName.textContent = look.name;
-      lookButton.setAttribute('aria-label', `Looks like ${look.name}. Choose a different 3D look.`);
-    }
-    showLook();
-    lookButton.addEventListener('click', async () => {
-      const picked = await pickLook(look);
-      if (!picked) return;
-      look = picked;
-      showLook();
-      amount.setOptions(genericPortions(look.category === 'drink' ? 'drink' : 'other'), { keepGrams: true });
+    const lookButton = createLookButton(DEFAULT_LOOK, (picked) => {
+      amount.setOptions(genericPortions(picked.category === 'drink' ? 'drink' : 'other'), { keepGrams: true });
     });
     const calories = numberInput('', { placeholder: '0' });
     const protein = numberInput('', { placeholder: '0' });
@@ -194,7 +219,7 @@ export function createPicker() {
       field('Name', name),
       h('div', { class: 'field' },
         h('span', { class: 'field-label', text: 'Looks like' }),
-        lookButton,
+        lookButton.el,
         h('span', { class: 'field-hint', text: 'Pick one of the app’s 3D models to draw this food with.' })),
       amount.el,
       h('p', { class: 'hint', text: 'Totals for the amount you ate:' }),
@@ -208,7 +233,7 @@ export function createPicker() {
       const micros = {};
       for (const key of NUTRIENT_KEYS) if (microInputs[key].value.trim() !== '') micros[key] = Number(microInputs[key].value);
       return {
-        name: name.value.trim(), ...lookFields(look),
+        name: name.value.trim(), ...lookFields(lookButton.look),
         grams: Math.round(amount.grams() * 10) / 10, ...(amount.portion() ? { portion: amount.portion() } : {}),
         calories: Number(calories.value || 0),
         protein: Number(protein.value || 0), carbs: Number(carbs.value || 0), fat: Number(fat.value || 0),
@@ -308,7 +333,28 @@ export function createPicker() {
       const food = read();
       if (!food.name) throw new Error('Give your food a name.');
       if (!(food.grams >= 1)) throw new Error('Enter how much you ate.');
+      lastCustom = selected.kind === 'custom' ? food : null;
       return food;
+    },
+    /**
+     * Keeps the "Custom food" that get() just handed over in "Your foods" (on this device), so it can be picked again.
+     * Call it once the food has been added. Returns a short sentence to show ("Saved to Your foods."), or '' when the
+     * food was not a custom one. It never throws: a food that cannot be kept (impossible numbers, a full list) is
+     * still added, and the sentence says why it was not saved.
+     */
+    async remember() {
+      const food = lastCustom;
+      lastCustom = null;
+      if (!food) return '';
+      try {
+        const { foods, created } = await api.rememberCustomFood(food);
+        useMyFoods(foods);
+        emit('my-foods-changed');
+        if (source === 'foods') renderChips(); // (a plan keeps this chooser open for the next food)
+        return created ? 'Saved to Your foods.' : 'Updated in Your foods.';
+      } catch (err) {
+        return `Not saved to Your foods: ${err.message}`;
+      }
     },
     reset() {
       foodsSearch.value = '';

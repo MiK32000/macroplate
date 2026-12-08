@@ -8,8 +8,11 @@ import { kcal, toast } from './format.js';
 import {
   CATEGORY_META, PRESETS, macrosFor, servingFor, useLabels,
 } from './foods.js';
-import { startLabelUpdate } from './label-view.js';
+import { editOwnFood, startLabelUpdate, startOwnFoodLabel } from './label-view.js';
 import { LOOKS, isLook, lookChoices } from './look-presets.js';
+import { choiceForFood } from './model-choices.js';
+import { myFoods, useMyFoods } from './my-foods.js';
+import { NUTRIENTS } from './nutrients.js';
 import { local } from './data/local.js';
 import {
   defaultAmount, describeAmount, formatCount, optionText, presetPortions,
@@ -280,6 +283,60 @@ function dataCard() {
     erase);
 }
 
+let repaintMine = null; // refreshes the "Your foods" card if it is on screen
+on('my-foods-changed', () => repaintMine?.());
+
+/**
+ * "Your foods": the foods this person added with "Custom food…" and kept (on this device only). Each can be updated
+ * from a photo of its label (the same reader as "Nutrition labels", label-view.js), edited, or deleted.
+ */
+function myFoodsCard() {
+  const list = h('div', { class: 'mine-list' });
+  const empty = h('p', { class: 'field-hint', text: 'Nothing here yet. When you add a food with “Custom food…”, it is kept here.' });
+
+  function paint() {
+    const foods = myFoods();
+    empty.hidden = foods.length > 0;
+    clear(list);
+    for (const food of foods) {
+      const vitamins = Object.keys(food.per100.micros ?? {}).length;
+      const sub = [
+        choiceForFood(food).name, `${food.serving} g`, kcal(macrosFor(food.per100, food.serving).calories),
+        vitamins ? `${vitamins} of ${NUTRIENTS.length} vitamins & minerals` : null, food.labelAt ? 'numbers from a label' : null,
+      ].filter(Boolean).join(' · ');
+      const scan = h('button', {
+        type: 'button', class: 'btn btn-secondary mine-btn', text: 'Label photo', 'aria-label': `Update ${food.name} from a photo of its label`,
+        onclick: () => startOwnFoodLabel(food),
+      });
+      const edit = h('button', {
+        type: 'button', class: 'btn btn-ghost mine-btn', text: 'Edit', 'aria-label': `Edit ${food.name}`, onclick: () => editOwnFood(food),
+      });
+      const remove = h('button', {
+        type: 'button', class: 'btn btn-ghost danger mine-btn', text: 'Delete', 'aria-label': `Delete ${food.name}`,
+        onclick: async () => {
+          if (!window.confirm(`Delete ${food.name} from Your foods? Meals you already logged keep it. This cannot be undone.`)) return;
+          try {
+            useMyFoods((await api.removeCustomFood(food.id)).foods);
+            emit('my-foods-changed');
+            toast(`${food.name} deleted.`);
+          } catch (err) { toast(err.message, true); }
+        },
+      });
+      list.append(h('div', { class: 'mine-row' },
+        h('span', { class: 'dot', style: { '--dot': food.color ?? CATEGORY_META[food.category].color } }),
+        h('div', { class: 'mine-main' }, h('strong', { class: 'mine-name', text: food.name }), h('span', { class: 'mine-sub', text: sub })),
+        h('div', { class: 'mine-actions' }, scan, edit, remove)));
+    }
+  }
+  paint();
+  repaintMine = paint;
+
+  return section('Your foods',
+    'Foods you add yourself with “Custom food…” are kept here, on this device only, so you can pick them again with one tap. Update any of them from a photo of its label, including its vitamins and minerals, or edit its numbers, look and amount.',
+    empty, list,
+    h('p', { class: 'field-hint', text: 'The picture is read on this device and is never uploaded. You check and fix every number before it is saved. Meals you already logged keep the numbers they had.' }));
+}
+
 let repaintLabels = null; // refreshes the "Nutrition labels" card if it is on screen
 let repaintServings = null; // and the serving rows, whose calories come from the food's numbers
 on('labels-changed', () => { repaintLabels?.(); repaintServings?.(); });
@@ -406,6 +463,8 @@ export function renderSettings() {
       h('div', { class: 'setting' }, h('span', { class: 'field-label', text: 'Calendar week starts on' }),
         segmented('Week start', [{ id: 0, label: 'Sunday' }, { id: 1, label: 'Monday' }], s.weekStart, (weekStart) => change({ weekStart }))),
       browserBarRow()),
+
+    myFoodsCard(),
 
     labelsCard(),
 

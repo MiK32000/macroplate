@@ -53,6 +53,10 @@ export const api = {
   labels: () => local.labels(),
   saveLabel: (id, body) => local.saveLabel(id, body),
   removeLabel: (id) => local.removeLabel(id),
+  customFoods: () => local.customFoods(),
+  rememberCustomFood: (body) => local.rememberCustomFood(body),
+  saveCustomFood: (id, body) => local.saveCustomFood(id, body),
+  removeCustomFood: (id) => local.removeCustomFood(id),
   calendar: (start, end, tz) => local.calendar(start, end, tz),
   day: (start, end) => local.day(start, end),
 

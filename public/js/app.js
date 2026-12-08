@@ -13,6 +13,7 @@ import { local } from './data/local.js';
 import { openStore } from './data/store.js';
 import { applyRememberedLook } from './appearance.js';
 import { useLabels } from './foods.js';
+import { useMyFoods } from './my-foods.js';
 import { applySettings, renderSettings } from './settings-view.js';
 import { initSheet } from './sheet.js';
 import { initEat } from './eat-view.js';
@@ -50,6 +51,12 @@ async function loadLocalProfile() {
     useLabels((await api.labels()).labels);
   } catch {
     useLabels({});
+  }
+  // The foods this person added themselves ("Custom food") and kept.
+  try {
+    useMyFoods((await api.customFoods()).foods);
+  } catch {
+    useMyFoods({});
   }
 }
 
@@ -112,6 +119,7 @@ async function leaveApp() {
   state.preview = null;
   state.user = null;
   useLabels({});
+  useMyFoods({});
   await local.store?.close();
   local.use(null);
   $('#plate-canvas').replaceChildren();

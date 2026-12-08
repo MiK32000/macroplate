@@ -130,6 +130,35 @@ describe('pages', () => {
     assert.match(read(path.join(PUBLIC, 'css', 'styles.css')), /\.mc-stage\s*\{[^}]*touch-action:\s*pan-y/);
   });
 
+  test('a custom food is kept in Your foods: every place that adds one asks the chooser to keep it, and Settings lists them', async () => {
+    const js = (...parts) => read(path.join(PUBLIC, 'js', ...parts));
+    // Where a food is added from the chooser (log, plan, and the two places the voice review uses it), the food is kept.
+    assert.match(js('sheet.js'), /await picker\.remember\(\)/);
+    assert.match(js('sheet.js'), /picker\.remember\(\)\.then/);
+    assert.equal((js('voice-view.js').match(/picker\.remember\(\)/g) ?? []).length, 2);
+    // The chooser keeps only a "Custom food", through the on-device data API (nothing goes to the server).
+    const picker = js('picker.js');
+    assert.match(picker, /api\.rememberCustomFood\(food\)/);
+    assert.match(picker, /selected\.kind === 'custom' \? food : null/);
+    assert.ok(!/fetch\(/.test(js('data', 'custom-foods.js')) && !/fetch\(/.test(js('my-foods.js')), 'saved foods never touch the network');
+    // They are loaded when the app opens and let go when it is left.
+    const app = js('app.js');
+    assert.match(app, /useMyFoods\(\(await api\.customFoods\(\)\)\.foods\)/);
+    assert.match(app, /useMyFoods\(\{\}\)/);
+    // Settings has the section, and its photo button is the label reader's.
+    const settings = js('settings-view.js');
+    assert.match(settings, /section\('Your foods'/);
+    assert.match(settings, /startOwnFoodLabel/);
+    assert.match(settings, /editOwnFood/);
+    assert.match(settings, /api\.removeCustomFood/);
+    const label = js('label-view.js');
+    assert.match(label, /export async function startOwnFoodLabel/);
+    assert.match(label, /api\.saveCustomFood\(food\.id/);
+    // The label reader's own pages (the pop-up and its first-use warning) serve the saved foods too: no new pop-up is needed.
+    const html = await (await fetch(`${base}/app/`)).text();
+    for (const id of ['label', 'label-title', 'label-body', 'label-warn']) assert.match(html, new RegExp(`id="${id}"`), id);
+  });
+
   test('the app lives at /app/ (and /app goes there), and no longer holds the sign-in form', async () => {
     const redirect = await fetch(`${base}/app`, { redirect: 'manual' });
     assert.ok([301, 302, 308].includes(redirect.status));

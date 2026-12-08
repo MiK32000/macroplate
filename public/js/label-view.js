@@ -1,4 +1,5 @@
 import { api } from './api.js';
+import { perServing } from './data/custom-foods.js';
 import { local } from './data/local.js';
 import { per100FromServing, per100Text } from './data/labels.js';
 import { clear, h } from './dom.js';
@@ -8,6 +9,9 @@ import {
 } from './foods.js';
 import { labelWarnings } from './label-parse.js';
 import { closeReader, previewImage, readLabelPhoto } from './label-scan.js';
+import { choiceForFood, lookFields } from './model-choices.js';
+import { createLookButton } from './model-dialog.js';
+import { myFoods, useMyFoods } from './my-foods.js';
 import { NUTRIENTS } from './nutrients.js';
 import { emit } from './state.js';
 import { isTouchDevice } from './touch-lock.js';
@@ -16,6 +20,10 @@ import { field, numberInput } from './ui.js';
 // "Update a food from its label" (Settings). Pick a food, take or choose a photo of its Nutrition Facts, and
 // the numbers are read off it on this device. They are only ever a first guess: every number is shown in a form
 // to check against the photo and correct, and nothing is saved until the person presses Save.
+//
+// The foods a person added themselves ("Your foods", Settings) use the same steps: their numbers, vitamins and
+// minerals are updated in the food itself, and the same form lets them fix its name, look and amount. Editing one
+// by hand opens that form directly, with its numbers filled in.
 //
 // The first time, a warning explains that reading a photo can make mistakes and asks the person to confirm.
 
@@ -56,6 +64,11 @@ function askWarning() {
 
 const body = () => clear($('#label-body'));
 
+/** A food of the person's own, in the shape the steps below work with (`custom` is the saved food itself). */
+const ownFood = (saved) => ({
+  id: saved.id, name: saved.name, per100: saved.per100, builtIn: saved.per100, custom: saved,
+});
+
 /** Step 1: which food is the label for? Everyday foods are listed at once; restaurant and packaged foods are searched. */
 function renderPick(my) {
   const search = h('input', {
@@ -75,13 +88,17 @@ function renderPick(my) {
     const q = search.value.trim().toLowerCase();
     clear(list);
     status.textContent = '';
+    const own = myFoods().filter((f) => !q || f.name.toLowerCase().includes(q));
+    for (const f of own) {
+      list.append(row(f.name, f.labelAt ? 'Your food · updated from a label' : 'Your food', f.per100, () => renderPhoto(my, ownFood(f))));
+    }
     const shown = PRESETS.filter((p) => !q || p.name.toLowerCase().includes(q));
     for (const p of shown) {
       list.append(row(p.name, p.labeled ? 'Updated from a label' : 'Everyday food', p.per100, () => {
         renderPhoto(my, { id: p.id, name: p.name, per100: p.per100, builtIn: builtInNumbers(p) });
       }));
     }
-    if (!shown.length) status.textContent = 'No everyday food matches. Try the search for restaurant and packaged foods below.';
+    if (!shown.length && !own.length) status.textContent = 'No everyday food matches. Try the search for restaurant and packaged foods below.';
     webButton.hidden = q.length < 2;
   }
 
@@ -174,8 +191,11 @@ function renderPhoto(my, food, note = '') {
 }
 
 /** Step 3: every number as read, to check against the photo, fix, and then save. */
-function renderReview(my, food, values, photo) {
-  const v = values ?? { servingGrams: null, calories: null, protein: null, carbs: null, fat: null, micros: {}, guessed: [], servingText: null, servingIsMl: false };
+function renderReview(my, food, values, photo, { edit = false } = {}) {
+  const custom = food.custom ?? null; // a food of the person's own: its name and look can be fixed here too
+  const blank = { servingGrams: null, calories: null, protein: null, carbs: null, fat: null, micros: {}, guessed: [], servingText: null, servingIsMl: false };
+  // Editing starts from the food's own numbers, for its usual amount.
+  const v = values ?? (edit && custom ? { ...perServing(custom, custom.serving), guessed: [], servingText: null, servingIsMl: false } : blank);
   const flagged = new Set(v.guessed ?? []);
   const nothing = values && !['servingGrams', 'calories', 'protein', 'carbs', 'fat'].some((k) => Number.isFinite(v[k])) && !Object.keys(v.micros).length;
 
@@ -198,10 +218,16 @@ function renderReview(my, food, values, photo) {
   const micro = Object.fromEntries(NUTRIENTS.map((n) => [n.key, numberInput(Number.isFinite(v.micros[n.key]) ? String(v.micros[n.key]) : '', { placeholder: '—', 'aria-label': `${n.label} (${n.unit}) per serving` })]));
   for (const n of NUTRIENTS) if (flagged.has(n.key)) micro[n.key].classList.add('is-flagged');
 
+  const nameInput = custom ? h('input', {
+    class: 'input', type: 'text', maxlength: '80', value: custom.name, 'aria-label': 'Name',
+  }) : null;
+  const lookButton = custom ? createLookButton(choiceForFood(custom)) : null;
+  let numbersTouched = false; // editing: until a number is changed by hand, the food's own numbers (per 100 g) are kept exactly
+
   const checks = h('ul', { class: 'warn-list label-checks', 'aria-live': 'polite' });
   const compare = h('div', { class: 'label-compare' });
   const error = h('p', { class: 'form-error', role: 'alert' });
-  const save = h('button', { type: 'submit', class: 'btn btn-primary btn-block', text: 'Save these numbers' });
+  const save = h('button', { type: 'submit', class: 'btn btn-primary btn-block', text: edit ? 'Save changes' : 'Save these numbers' });
   let acknowledged = false; // warnings were shown and the person pressed Save once
 
   const read = () => ({
@@ -220,12 +246,30 @@ function renderReview(my, food, values, photo) {
       const per100 = per100FromServing(now, now.servingGrams);
       compare.append(
         h('p', { class: 'field-hint', text: `Was, per 100 g: ${per100Text(food.per100)}` }),
-        h('p', { class: 'macro-summary', text: `Label, per 100 g: ${per100Text(per100)}` }));
+        h('p', { class: 'macro-summary', text: `${edit ? 'After saving' : 'Label'}, per 100 g: ${per100Text(per100)}` }));
     }
     return problems;
   }
+  // Editing a saved food: a new amount, with its numbers left alone, shows the same food's numbers for that amount.
+  const refill = () => {
+    const grams = numberOrNull(serving);
+    if (!custom || grams === null || grams < 1 || grams > 5000) return;
+    const per = perServing(custom, grams);
+    calories.value = String(per.calories);
+    protein.value = String(per.protein);
+    carbs.value = String(per.carbs);
+    fat.value = String(per.fat);
+    for (const n of NUTRIENTS) micro[n.key].value = Number.isFinite(per.micros[n.key]) ? String(per.micros[n.key]) : '';
+  };
   for (const input of [serving, calories, protein, carbs, fat, ...Object.values(micro)]) {
-    input.addEventListener('input', () => { acknowledged = false; error.textContent = ''; input.classList.remove('is-flagged'); repaint(); });
+    input.addEventListener('input', () => {
+      if (input !== serving) numbersTouched = true;
+      acknowledged = false;
+      error.textContent = '';
+      input.classList.remove('is-flagged');
+      if (edit && input === serving && !numbersTouched) refill();
+      repaint();
+    });
   }
   repaint();
 
@@ -246,6 +290,19 @@ function renderReview(my, food, values, photo) {
       }
       save.disabled = true;
       try {
+        if (custom) {
+          const name = nameInput.value.trim();
+          if (!name) { error.textContent = 'Give your food a name.'; return; }
+          const { foods } = await api.saveCustomFood(food.id, {
+            name, ...lookFields(lookButton.look), serving: now.servingGrams, fromLabel: !edit,
+            per100: edit && !numbersTouched ? custom.per100 : per100FromServing(now, now.servingGrams),
+          });
+          useMyFoods(foods);
+          emit('my-foods-changed');
+          dialog.close();
+          toast(edit ? `${name} saved.` : `${name} updated from the label.`);
+          return;
+        }
         const { labels } = await api.saveLabel(food.id, { name: food.name, per100: per100FromServing(now, now.servingGrams) });
         useLabels(labels);
         emit('labels-changed');
@@ -258,48 +315,70 @@ function renderReview(my, food, values, photo) {
       }
     },
   },
-  h('p', { class: 'detail-title' }, h('strong', { text: food.name })),
+  custom ? null : h('p', { class: 'detail-title' }, h('strong', { text: food.name })),
+  custom && field('Name', nameInput),
+  custom && h('div', { class: 'field' },
+    h('span', { class: 'field-label', text: 'Looks like' }),
+    lookButton.el),
   nothing ? h('p', { class: 'form-error', text: 'I could not read anything from that photo. Try a closer, sharper one, or type the numbers.' })
-    : h('p', { class: 'hint', text: values ? 'Check every number against your label before saving. The reader can make mistakes.' : 'Type the numbers as they are on the label, for one serving.' }),
+    : h('p', {
+      class: 'hint',
+      text: edit ? 'Change anything you like, then save. The numbers are for the amount below.'
+        : values ? 'Check every number against your label before saving. The reader can make mistakes.' : 'Type the numbers as they are on the label, for one serving.',
+    }),
   photo && h('details', { class: 'micro-box', open: true }, h('summary', { text: 'Your photo' }), h('div', { class: 'label-photo' }, photo)),
-  field('Serving size (g)', h('span', { class: 'with-unit' }, serving, h('span', { class: 'unit', text: 'g' })),
-    [hintFor('servingGrams', v.servingGrams), v.servingText ? `The label says: ${v.servingText}${v.servingIsMl ? ' (millilitres are counted as grams)' : ''}` : null].filter(Boolean).join(' ') || 'The grams in brackets on the label, like 28 for "2 Tbsp (28g)".'),
-  h('p', { class: 'hint', text: 'For one serving, as the label shows it:' }),
+  field(edit ? 'Amount filled in when you pick it (g)' : 'Serving size (g)', h('span', { class: 'with-unit' }, serving, h('span', { class: 'unit', text: 'g' })),
+    [hintFor('servingGrams', v.servingGrams), v.servingText ? `The label says: ${v.servingText}${v.servingIsMl ? ' (millilitres are counted as grams)' : ''}` : null].filter(Boolean).join(' ')
+      || (edit ? 'Change it and the numbers below follow, for that amount.' : 'The grams in brackets on the label, like 28 for "2 Tbsp (28g)".')),
+  h('p', { class: 'hint', text: edit ? 'For that amount:' : 'For one serving, as the label shows it:' }),
   h('div', { class: 'grid-4' },
     field('Calories', calories, hintFor('calories', v.calories)), field('Protein g', protein, hintFor('protein', v.protein)),
     field('Carbs g', carbs, hintFor('carbs', v.carbs)), field('Fat g', fat, hintFor('fat', v.fat))),
   h('details', { class: 'micro-box', open: Object.keys(v.micros).length > 0 },
-    h('summary', { text: `Vitamins & minerals${Object.keys(v.micros).length ? ` · ${Object.keys(v.micros).length} read` : ' (optional)'}` }),
-    h('p', { class: 'field-hint', text: 'Per serving, as on the label. Leave a box empty to keep what the app already has for this food.' }),
+    h('summary', { text: `Vitamins & minerals${Object.keys(v.micros).length ? ` · ${Object.keys(v.micros).length} ${edit ? 'saved' : 'read'}` : ' (optional)'}` }),
+    h('p', { class: 'field-hint', text: edit ? 'For that amount. Leave a box empty to keep what is saved for this food.' : 'Per serving, as on the label. Leave a box empty to keep what the app already has for this food.' }),
     h('div', { class: 'micro-inputs' }, NUTRIENTS.map((n) => field(`${n.label} (${n.unit})`, micro[n.key], flagged.has(n.key) ? 'Check this one.' : undefined)))),
   checks, compare, error,
   h('div', { class: 'row-buttons' }, save,
-    h('button', { type: 'button', class: 'btn btn-ghost', text: 'Try another photo', onclick: () => renderPhoto(my, food) }),
+    edit ? null : h('button', { type: 'button', class: 'btn btn-ghost', text: 'Try another photo', onclick: () => renderPhoto(my, food) }),
     h('button', { type: 'button', class: 'btn btn-ghost', text: 'Cancel', onclick: () => dialog.close() })));
 
   body().append(form);
   dialog.scrollTop = 0;
 }
 
-/** Opens the dialog at step 1. */
-function openLabel() {
+/** Opens the dialog, headed `title`, at the step `show` draws (it is given this opening's number). */
+function openLabel(show, title = 'Update from a label') {
   session += 1;
-  renderPick(session);
+  $('#label-title').textContent = title;
+  show(session);
   dialog.showModal();
 }
 
-/**
- * The Settings button. The first time (on this device, for this account) the warning is shown and has to be
- * confirmed; after that the dialog opens straight away.
- */
-export async function startLabelUpdate() {
+/** The first time (on this device, for this account) the warning is shown and has to be confirmed. True when it is fine to go on. */
+async function warned() {
   const store = local.store;
-  if (!store) return;
+  if (!store) return false;
   if (!(await store.getMeta(ACK))) {
-    if (!(await askWarning())) return;
+    if (!(await askWarning())) return false;
     await store.setMeta(ACK, Date.now());
   }
-  openLabel();
+  return true;
+}
+
+/** The Settings button: pick a food, then its label. After the first-use warning is confirmed the dialog opens straight away. */
+export async function startLabelUpdate() {
+  if (await warned()) openLabel(renderPick);
+}
+
+/** "Label photo" on one of Your foods: straight to the photo step for that food (the first-use warning first). */
+export async function startOwnFoodLabel(saved) {
+  if (await warned()) openLabel((my) => renderPhoto(my, ownFood(saved)));
+}
+
+/** "Edit" on one of Your foods: the form with its numbers filled in, no photo. */
+export function editOwnFood(saved) {
+  openLabel((my) => renderReview(my, ownFood(saved), null, null, { edit: true }), 'Edit your food');
 }
 
 export function initLabel() {

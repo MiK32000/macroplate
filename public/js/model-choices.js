@@ -68,5 +68,8 @@ export const colorOfChoice = (choice) => choice.color ?? CATEGORY_META[choice.ca
 /** The fields a food carries to wear this look. */
 export const lookFields = (choice) => ({ category: choice.category, color: choice.color, variant: choice.variant });
 
+/** The look a saved food wears (from its `category` and `variant`), or the plain mound when it matches none of them. */
+export const choiceForFood = (food) => MODEL_CHOICES.find((c) => c.category === food?.category && c.variant === (food?.variant ?? null)) ?? DEFAULT_LOOK;
+
 /** A usual amount in grams, to draw the look on a plate (an everyday food's own serving, else its category's). */
 export const sampleGrams = (choice) => PRESETS.find((p) => p.id === choice.id)?.serving ?? CATEGORY_META[choice.category].ref;

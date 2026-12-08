@@ -5,7 +5,7 @@ import { parseFood } from '../public/js/data/records.js';
 import { CATEGORY_META, PRESETS } from '../public/js/foods.js';
 import { buildFood, hasAmountModel } from '../public/js/food-models.js';
 import {
-  DEFAULT_LOOK, MODEL_CHOICES, MODEL_GROUPS, choiceById, colorOfChoice, lookFields, sampleGrams,
+  DEFAULT_LOOK, MODEL_CHOICES, MODEL_GROUPS, choiceById, choiceForFood, colorOfChoice, lookFields, sampleGrams,
 } from '../public/js/model-choices.js';
 
 // The looks a food you add yourself can wear: every 3D model the app has, in the order the picker's ring turns through them.
@@ -81,6 +81,18 @@ describe('the looks a custom food can wear', () => {
       assert.equal(saved.variant, c.variant, c.name);
       assert.equal(saved.color, c.color === null ? null : c.color.toLowerCase(), c.name);
     }
+  });
+
+  test('a saved food finds its look again from the fields it carries, for every look', () => {
+    for (const c of MODEL_CHOICES) {
+      assert.equal(choiceForFood(lookFields(c)), c, c.name);
+      // the same after the food has been through storage (the color is kept as typed, and does not decide the look)
+      assert.equal(choiceForFood({ ...lookFields(c), color: '#123456' }), c, `${c.name} with another tint`);
+    }
+    // a food that wears none of them (an old or imported one) is shown as the plain mound
+    assert.equal(choiceForFood({ category: 'meat', variant: 'nothing' }), DEFAULT_LOOK);
+    assert.equal(choiceForFood(null), DEFAULT_LOOK);
+    assert.equal(choiceForFood({ category: 'other', variant: undefined }), DEFAULT_LOOK);
   });
 
   test('a look has a usual amount, so it can be shown on a plate', () => {

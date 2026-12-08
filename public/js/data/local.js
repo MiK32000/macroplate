@@ -1,6 +1,7 @@
 import {
   buildCalendar, buildPlate, checkWindow, foodDto, makeFood, makeMeal, makeMealSpan, mealDto, sortFoods, sortMeals, sumMacros, takeMealItem,
 } from './records.js';
+import { cleanCustomFoods, rememberEntered, updateCustomFood, withoutCustomFood } from './custom-foods.js';
 import { cleanLabels, parseLabel, withLabel, withoutLabel } from './labels.js';
 import { DataError, isObject, loadSettings, parseSettings } from './settings.js';
 
@@ -115,6 +116,36 @@ export const local = {
     const rest = withoutLabel(labels, String(id));
     await s.setMeta('labels', rest);
     return { labels: rest };
+  },
+
+  /** The foods a person added with "Custom food" and kept, by id: { foods: { 'my-1a2b…': { name, per100, serving, … } } }. */
+  async customFoods() {
+    return { foods: cleanCustomFoods(await open().getMeta('customFoods')) };
+  },
+
+  /** Keeps a food just typed into the "Custom food" form (see rememberEntered). Returns every saved food, this one, and whether it is new. */
+  async rememberCustomFood(body) {
+    const s = open();
+    const { set, food, created } = rememberEntered(cleanCustomFoods(await s.getMeta('customFoods')), body);
+    await s.setMeta('customFoods', set);
+    return { foods: set, food, created };
+  },
+
+  /** Changes one saved food (edit it, or numbers read from a label: body.fromLabel). Returns every saved food and this one. */
+  async saveCustomFood(id, body) {
+    const s = open();
+    const { set, food } = updateCustomFood(cleanCustomFoods(await s.getMeta('customFoods')), String(id), isObject(body) ? body : {}, { fromLabel: isObject(body) && body.fromLabel === true });
+    await s.setMeta('customFoods', set);
+    return { foods: set, food };
+  },
+
+  async removeCustomFood(id) {
+    const s = open();
+    const foods = cleanCustomFoods(await s.getMeta('customFoods'));
+    if (!Object.hasOwn(foods, String(id))) throw new DataError('Not found.', 404);
+    const rest = withoutCustomFood(foods, String(id));
+    await s.setMeta('customFoods', rest);
+    return { foods: rest };
   },
 
   async profile() {

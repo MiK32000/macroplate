@@ -379,6 +379,7 @@ function changePanel(item) {
   use.addEventListener('click', () => {
     try {
       const picked = picker.get();
+      picker.remember().then((kept) => { if (kept) toast(kept, kept.startsWith('Not saved')); });
       item.food = { ...picked, per100: per100Of(picked) };
       item.status = 'ready';
       item.note = '';
@@ -409,6 +410,7 @@ function openAddPanel() {
   add.addEventListener('click', () => {
     try {
       const picked = picker.get();
+      picker.remember().then((kept) => { if (kept) toast(kept, kept.startsWith('Not saved')); });
       draft.items.push({
         key: nextKey++, heard: picked.name, phrase: picked.name, brand: null, preset: null, quantity: null, unit: null, size: null,
         grams: picked.grams, food: { ...picked, per100: per100Of(picked) }, status: 'ready', note: '', candidates: [], editing: false,

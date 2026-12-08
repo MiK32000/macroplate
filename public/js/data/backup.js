@@ -1,3 +1,4 @@
+import { MAX_CUSTOM_FOODS, cleanCustomFoods } from './custom-foods.js';
 import { cleanLabels } from './labels.js';
 import { normalizeFoodRecord, normalizeMealRecord, text } from './records.js';
 import { isObject, parseSettings } from './settings.js';
@@ -61,10 +62,12 @@ export const backupFileName = (date = new Date()) => {
 
 /** Everything this device holds for the account, as plain data. */
 export async function snapshotFrom(store) {
-  const [foods, meals, settings, profile, labels] = await Promise.all([
-    store.allFoods(), store.allMeals(), store.getMeta('settings'), store.getMeta('profile'), store.getMeta('labels'),
+  const [foods, meals, settings, profile, labels, customFoods] = await Promise.all([
+    store.allFoods(), store.allMeals(), store.getMeta('settings'), store.getMeta('profile'), store.getMeta('labels'), store.getMeta('customFoods'),
   ]);
-  return { exportedAt: Date.now(), foods, meals, settings: settings ?? null, profile: profile ?? null, labels: cleanLabels(labels) };
+  return {
+    exportedAt: Date.now(), foods, meals, settings: settings ?? null, profile: profile ?? null, labels: cleanLabels(labels), customFoods: cleanCustomFoods(customFoods),
+  };
 }
 
 /** Encrypts a snapshot with the passphrase and returns the text of the backup file. */
@@ -171,7 +174,11 @@ export function sanitizeSnapshot(raw) {
   }
   // Numbers copied from nutrition labels (older backups have none).
   const labels = cleanLabels(raw.labels);
-  return { exportedAt: Number.isFinite(raw.exportedAt) ? raw.exportedAt : null, foods, meals, settings, profile, labels, skipped };
+  // The foods the person added themselves and kept (older backups have none).
+  const customFoods = cleanCustomFoods(raw.customFoods);
+  return {
+    exportedAt: Number.isFinite(raw.exportedAt) ? raw.exportedAt : null, foods, meals, settings, profile, labels, customFoods, skipped,
+  };
 }
 
 /**
@@ -189,6 +196,21 @@ export async function applySnapshot(store, clean, { replace = false } = {}) {
   if (clean.labels && (replace || Object.keys(clean.labels).length)) {
     const have = replace ? {} : cleanLabels(await store.getMeta('labels'));
     await store.setMeta('labels', { ...clean.labels, ...have });
+  }
+  // The person's own foods: swapped for the backup's, or merged in (this device's own copy of a food wins, and a food
+  // already here under the same name is not added twice), within the limit.
+  if (clean.customFoods && (replace || Object.keys(clean.customFoods).length)) {
+    const have = replace ? {} : cleanCustomFoods(await store.getMeta('customFoods'));
+    const key = (food) => food.name.trim().toLowerCase();
+    const names = new Set(Object.values(have).map(key));
+    const merged = { ...have };
+    for (const [id, food] of Object.entries(clean.customFoods)) {
+      if (Object.hasOwn(merged, id) || names.has(key(food))) continue;
+      if (Object.keys(merged).length >= MAX_CUSTOM_FOODS) break;
+      merged[id] = food;
+      names.add(key(food));
+    }
+    await store.setMeta('customFoods', merged);
   }
   return counts;
 }

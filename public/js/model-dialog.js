@@ -1,9 +1,40 @@
 import { clear, h } from './dom.js';
 import { createModelCarousel } from './model-carousel.js';
-import { MODEL_CHOICES, MODEL_GROUPS } from './model-choices.js';
+import {
+  DEFAULT_LOOK, MODEL_CHOICES, MODEL_GROUPS, colorOfChoice,
+} from './model-choices.js';
 
 // The pop-up for choosing which 3D model a food you add yourself is drawn with (the #models dialog in the app).
 // It holds the look picker (model-carousel.js) and opens on top of whatever is open, such as the add-food sheet.
+
+/**
+ * The "Looks like" button of a form: a dot in the look's color and its name, which opens the pop-up. `onPick(look)` is
+ * called after a different look is chosen. `.look` is the look now shown; `.set(look)` changes it without the pop-up.
+ */
+export function createLookButton(look = DEFAULT_LOOK, onPick = () => {}) {
+  const dot = h('span', { class: 'dot' });
+  const name = h('span', { class: 'look-name' });
+  const go = h('span', { class: 'look-go', 'aria-hidden': 'true', text: '›' });
+  const button = h('button', { type: 'button', class: 'look-btn', 'aria-haspopup': 'dialog' }, dot, name, go);
+  const control = {
+    el: button,
+    look,
+    set(next) {
+      control.look = next;
+      dot.style.setProperty('--dot', colorOfChoice(next));
+      name.textContent = next.name;
+      button.setAttribute('aria-label', `Looks like ${next.name}. Choose a different 3D look.`);
+    },
+  };
+  button.addEventListener('click', async () => {
+    const picked = await pickLook(control.look);
+    if (!picked) return;
+    control.set(picked);
+    onPick(picked);
+  });
+  control.set(look);
+  return control;
+}
 
 /**
  * Opens the pop-up with `current` (a look from model-choices.js) in front.

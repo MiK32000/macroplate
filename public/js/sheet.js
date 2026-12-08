@@ -41,8 +41,9 @@ function buildLogPanel(opts) {
         const eatenAt = new Date(when.value).getTime();
         if (Number.isNaN(eatenAt)) throw new Error('Pick when you ate it.');
         await api.addFood({ ...food, eatenAt });
+        const kept = await picker.remember(); // a food typed in "Custom food" is kept in Your foods
         sheet.close();
-        toast(`${food.name} added to your plate`);
+        toast(`${food.name} added to your plate${kept ? `. ${kept}` : ''}`, kept.startsWith('Not saved'));
         emit('mutated');
       } catch (err) {
         error.textContent = err.message;
@@ -172,6 +173,7 @@ function buildPlanPanel(opts) {
     error.textContent = '';
     try {
       items.push(picker.get());
+      picker.remember().then((kept) => { if (kept) toast(kept, kept.startsWith('Not saved')); }); // (it takes hold of the food before the chooser is reset)
       picker.reset();
       renderItems();
     } catch (err) {

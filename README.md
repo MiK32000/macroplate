@@ -138,6 +138,19 @@ the one on the right (Home and End jump to the ends), and tapping or clicking a 
 food onto the plate, into plans and history, and into backups and device transfers, with nothing new to store. An everyday food's look is drawn from its amount, like the foods it came from, and the
 servings list switches to fluid ounces and cups for a drink. The ring is a single 3D scene that is built only when the pop-up opens (a few models at a time), and a device that cannot draw 3D shows the look's color in place of the model, with the same swipe, arrow keys, buttons, names and groups.
 
+**Your foods: custom foods are kept on the device.** A food added with **Custom food…** (its name, look, amount, calories, macros and any vitamins and minerals) is saved in the account's on-device
+records the moment it is added to the plate, to a planned meal or to a voice-entry list, so it never has to be typed twice. It is stored per 100 g (the totals you typed are divided by the amount you
+ate, kept to a thousandth, so the same amount comes back as exactly the numbers you typed) with its look and the amount you typed as its usual serving. The next time the food chooser opens, the foods
+you kept are chips under **Your foods**, above the everyday foods (the search box finds them too); picking one fills in your usual amount, and any other amount is worked out from the per-100 g numbers, vitamins
+and minerals included. Typing a custom food again under the same name updates the one you have, not a second copy (vitamins you do not type again are kept), and numbers that cannot be real for the amount
+(more than 1000 kcal in 100 g, or more protein, carbs and fat than the amount itself) are not saved: the food is still added, and the message says why it was not kept. Up to 200 foods are kept.
+
+**Settings > Your foods** lists them, A to Z, each with its look, usual amount, calories and how many vitamins and minerals it has. **Label photo** is the same on-device reader as **Nutrition labels** (the first-use warning,
+the photo, every number shown beside the photo to check and fix, nothing saved until you press Save), but the numbers, vitamins and minerals it reads go into the food itself and the food is marked "numbers from a label". **Edit**
+opens the same form with the food's numbers filled in, for its name, look and usual amount (change the amount and the numbers follow it, until you change a number by hand), and **Delete** removes it (meals you already logged keep it).
+Saved foods are on the device only: they are in encrypted backups and device transfers (merged without overwriting this device's own copy of a food, and never adding a name twice) and are erased with the rest of the account's data.
+The rules are in `public/js/data/custom-foods.js` (plain code, tested) and the list the screens read is `public/js/my-foods.js`.
+
 ## Vitamins and minerals
 
 Next to protein, carbs and fat, foods can carry 11 vitamins (A, C, D, E, K, B1, B2, B3, B6, folate, B12) and 6 minerals (calcium,
@@ -177,7 +190,7 @@ everyday food (also the ones that already show vitamins) and for restaurant and 
 What changes: the food's calories, protein, carbs and fat per 100 g (the label's per-serving numbers are scaled by the serving size) and any vitamins and minerals the label lists.
 Vitamins the label does not list keep what the app already knew. Foods updated this way are marked "Numbers from a nutrition label you scanned" in the food picker, appear
 under **Settings > Nutrition labels** with a **Restore** button (back to the app's own numbers), and travel with your backups and device transfers.
-Meals you already logged keep the numbers they had; new meals use the label's numbers. Custom one-off foods are not covered (you type their numbers when you add them).
+Meals you already logged keep the numbers they had; new meals use the label's numbers. The foods you added yourself have their own button for this under **Settings > Your foods** (described under Serving sizes), and are also listed first in this pop-up's food list.
 
 How it reads: the picture is turned to grayscale and read **on the device** with [tesseract.js](https://github.com/naptha/tesseract.js) (Apache-2.0; its English data comes from
 `@tesseract.js-data/eng`). The photo is never uploaded. The reader is loaded only when you scan a label; the first scan downloads its core (about 4 MB) and English data
@@ -303,6 +316,7 @@ Any host that runs Node 22.13+ works: run `npm ci` then `npm start`, set `HOST=0
 | Food catalogue (nutrition per 100 g, which 3D model each food uses) | `public/js/foods.js` |
 | Vitamins and minerals: nutrient list, Daily Values, totals; the built-in foods' values | `public/js/nutrients.js`, `public/js/preset-micros.js` |
 | Nutrition label scan: reading rules (pure, tested), photo preparation and the on-device reader, the pick / photo / check-and-fix dialog and first-use warning | `public/js/label-parse.js`, `public/js/label-scan.js`, `public/js/label-view.js` |
+| Your foods (custom foods kept on the device): the rules, saving a typed food, editing, the list the screens read, and where they appear in Settings and the label pop-up | `public/js/data/custom-foods.js`, `public/js/my-foods.js`, `public/js/data/local.js`, `public/js/picker.js` (`remember`), `public/js/settings-view.js`, `public/js/label-view.js`, `test/data-custom-foods.test.js`, `test/my-foods.test.js` |
 | Numbers copied from labels: checks, storage per account, backups, applying them to the everyday foods | `public/js/data/labels.js`, `public/js/data/local.js`, `public/js/foods.js` (`useLabels`), `test/data-labels.test.js` |
 | The text reader's files (served from `node_modules` with a WebAssembly-only policy exception) | `/vendor/tesseract` in `server/app.js` |
 
